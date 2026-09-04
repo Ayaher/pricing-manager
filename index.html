@@ -50,6 +50,9 @@
     <!-- Lucide Icons (Browser Script) -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
+    <!-- QRCode JS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+
     <style>
       /* Custom Scrollbar */
       ::-webkit-scrollbar {
@@ -1902,6 +1905,12 @@
                                 title="Ver Pagamento"
                               >Ver</button>
                               <button
+                                @click="openPixModal(inv)"
+                                class="p-1.5 transition-colors rounded"
+                                :class="inv.pixCode ? 'text-purple-600 dark:text-purple-400 hover:text-purple-500 font-semibold' : 'text-slate-400 hover:text-purple-500'"
+                                :title="inv.pixCode ? 'Código Pix Cadastrado (Clique para ver/editar/gerar QR Code)' : 'Adicionar Código Pix Copia e Cola'"
+                              ><i data-lucide="qr-code" class="w-3.5 h-3.5"></i></button>
+                              <button
                                 @click="openEditInvoiceModal(inv)"
                                 class="p-1.5 text-slate-400 hover:text-brand-500 transition-colors rounded"
                                 title="Editar Fatura"
@@ -3450,6 +3459,123 @@
           </div>
         </transition>
 
+        <!-- Modal: Pix Copy & Paste Code & QR Code Generator -->
+        <transition name="fade">
+          <div v-if="showPixModal && pixInvoice" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" @click="showPixModal = false"></div>
+            <div class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh]">
+              <!-- Header -->
+              <div class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center bg-white/50 dark:bg-slate-900/50">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="qr-code" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white leading-tight">Código Pix Copia e Cola</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {{ formatPeriod(pixInvoice.period) }} · {{ selectedClient?.name }} · {{ formatCurrency(getInvoiceTotal(pixInvoice)) }}
+                    </p>
+                  </div>
+                </div>
+                <button @click="showPixModal = false" class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <!-- Body -->
+              <div class="p-6 space-y-5 overflow-y-auto">
+                <!-- Pix Code Input Field -->
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Código Pix Copia e Cola (String)
+                    </label>
+                  </div>
+                  <textarea
+                    v-model="pixModalForm.code"
+                    rows="3"
+                    placeholder="Cole aqui a chave ou código Pix Copia e Cola (ex: 00020126580014br.gov.bcb.pix...)"
+                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2.5 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none"
+                  ></textarea>
+                </div>
+
+                <!-- Action Buttons: Save, Generate QR Code & Copy String -->
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    @click="savePixCode"
+                    :disabled="!isPixCodeUnsaved"
+                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow"
+                  >
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                    Salvar
+                  </button>
+
+                  <button
+                    @click="generatePixQrCode"
+                    :disabled="!pixModalForm.code.trim()"
+                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <i data-lucide="qr-code" class="w-3.5 h-3.5 text-purple-500"></i>
+                    Gerar QR Code
+                  </button>
+
+                  <button
+                    @click="copyPixCodeText"
+                    :disabled="!pixModalForm.code.trim()"
+                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ml-auto"
+                  >
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    Copiar Código
+                  </button>
+                </div>
+
+                <!-- Notification Toasts -->
+                <div v-if="pixSaveSuccess" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center gap-2">
+                  <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
+                  <span>Salvo com Sucesso</span>
+                </div>
+
+                <div v-if="pixCopyStatus" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center gap-2">
+                  <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
+                  <span>{{ pixCopyStatus === 'code' ? 'Código Pix copiado para a área de transferência!' : 'Imagem do QR Code copiada para a área de transferência!' }}</span>
+                </div>
+
+                <!-- Generated QR Code Container -->
+                <div v-if="pixModalForm.qrCodeDataUrl" class="border-t border-slate-200 dark:border-slate-800 pt-5 flex flex-col items-center">
+                  <p class="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-3 uppercase tracking-wider">
+                    QR Code PIX
+                  </p>
+                  
+                  <div class="bg-white p-3 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md flex justify-center items-center">
+                    <img :src="pixModalForm.qrCodeDataUrl" alt="QR Code Pix" class="w-52 h-52 object-contain" />
+                  </div>
+
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2.5 text-center max-w-xs leading-relaxed">
+                    Você pode copiar a imagem para colar diretamente em relatórios, propostas ou faturas.
+                  </p>
+
+                  <div class="mt-4 flex items-center gap-2">
+                    <button
+                      @click="copyPixQrCodeImage"
+                      class="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow"
+                    >
+                      <i data-lucide="image" class="w-4 h-4"></i>
+                      Copiar Imagem do QR Code
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Footer -->
+              <div class="p-4 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end">
+                <button @click="showPixModal = false" class="px-5 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors font-medium">
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        </transition>
+
         <!-- Modal: Invoice Detail / Payment Info -->
         <transition name="fade">
           <div v-if="showInvoiceDetailModal && detailInvoice" class="fixed inset-0 z-50 flex items-center justify-center">
@@ -3675,11 +3801,29 @@
             },
             showInvoiceDetailModal: false,
             detailInvoice: null,
+            showPixModal: false,
+            pixInvoiceId: null,
+            pixModalForm: {
+              code: "",
+              qrCodeDataUrl: null,
+            },
+            pixCopyStatus: null,
+            pixSaveSuccess: false,
+            pixSaveTimeout: null,
           };
         },
         computed: {
           selectedClient() {
             return this.clients.find((c) => c.id === this.selectedClientId);
+          },
+          pixInvoice() {
+            if (!this.selectedInvoiceService || !this.pixInvoiceId) return null;
+            return (this.selectedInvoiceService.invoices || []).find((i) => i.id === this.pixInvoiceId) || null;
+          },
+          isPixCodeUnsaved() {
+            const savedCode = (this.pixInvoice && this.pixInvoice.pixCode) ? this.pixInvoice.pixCode.trim() : '';
+            const currentCode = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
+            return currentCode !== savedCode;
           },
           getDeleteEntityTypeName() {
             if (this.deleteEntityType === "client") return "Cliente";
@@ -4962,6 +5106,111 @@
             this.saveData();
             nextTick(() => { this.refreshIcons(); });
           },
+          openPixModal(invoice) {
+            this.pixInvoiceId = invoice.id;
+            this.pixModalForm = {
+              code: invoice.pixCode || '',
+              qrCodeDataUrl: null,
+            };
+            this.pixCopyStatus = null;
+            this.pixSaveSuccess = false;
+            if (this.pixSaveTimeout) clearTimeout(this.pixSaveTimeout);
+            this.showPixModal = true;
+            if (invoice.pixCode && invoice.pixCode.trim()) {
+              nextTick(() => { this.generatePixQrCode(); });
+            }
+          },
+          savePixCode() {
+            if (!this.selectedInvoiceService || !this.pixInvoiceId || !this.isPixCodeUnsaved) return;
+            const inv = (this.selectedInvoiceService.invoices || []).find(i => i.id === this.pixInvoiceId);
+            if (!inv) return;
+            inv.pixCode = this.pixModalForm.code.trim();
+            this.saveData();
+            this.pixSaveSuccess = true;
+            if (this.pixSaveTimeout) clearTimeout(this.pixSaveTimeout);
+            this.pixSaveTimeout = setTimeout(() => {
+              this.pixSaveSuccess = false;
+            }, 5000);
+            nextTick(() => { this.refreshIcons(); });
+          },
+          generatePixQrCode() {
+            const code = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
+            if (!code) {
+              this.pixModalForm.qrCodeDataUrl = null;
+              return;
+            }
+            const self = this;
+            const setQrUrl = (url) => {
+              self.pixModalForm.qrCodeDataUrl = url;
+              nextTick(() => { self.refreshIcons(); });
+            };
+
+            if (window.QRCode && typeof window.QRCode.toDataURL === 'function') {
+              try {
+                window.QRCode.toDataURL(code, { width: 300, margin: 2 }, function(err, url) {
+                  if (!err && url) {
+                    setQrUrl(url);
+                  } else {
+                    window.QRCode.toDataURL(code, { width: 300, margin: 2 })
+                      .then(resUrl => setQrUrl(resUrl))
+                      .catch(e => console.error('toDataURL promise error:', e));
+                  }
+                });
+              } catch (e) {
+                console.error('QRCode.toDataURL failed:', e);
+              }
+            } else if (window.QRCode && typeof window.QRCode === 'function') {
+              try {
+                const tempDiv = document.createElement('div');
+                new window.QRCode(tempDiv, { text: code, width: 300, height: 300 });
+                setTimeout(() => {
+                  const img = tempDiv.querySelector('img');
+                  const canvas = tempDiv.querySelector('canvas');
+                  if (img && img.src) setQrUrl(img.src);
+                  else if (canvas) setQrUrl(canvas.toDataURL('image/png'));
+                }, 100);
+              } catch (e) {
+                console.error('new QRCode failed:', e);
+              }
+            } else {
+              setQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(code)}`);
+            }
+          },
+          copyPixCodeText() {
+            const code = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
+            if (!code) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(code);
+            } else {
+              const el = document.createElement('textarea');
+              el.value = code;
+              document.body.appendChild(el);
+              el.select();
+              document.execCommand('copy');
+              document.body.removeChild(el);
+            }
+            this.pixCopyStatus = 'code';
+            setTimeout(() => { this.pixCopyStatus = null; }, 2500);
+          },
+          async copyPixQrCodeImage() {
+            if (!this.pixModalForm.qrCodeDataUrl) return;
+            try {
+              const res = await fetch(this.pixModalForm.qrCodeDataUrl);
+              const blob = await res.blob();
+              if (navigator.clipboard && window.ClipboardItem) {
+                await navigator.clipboard.write([
+                  new ClipboardItem({ 'image/png': blob })
+                ]);
+                this.pixCopyStatus = 'image';
+                setTimeout(() => { this.pixCopyStatus = null; }, 2500);
+              } else {
+                alert('O seu navegador não suporta cópia direta de imagem. Você pode clicar com o botão direito na imagem e selecionar "Copiar Imagem".');
+              }
+            } catch (err) {
+              console.error('Erro ao copiar imagem do QR Code:', err);
+              alert('Não foi possível copiar a imagem diretamente. Você pode clicar com o botão direito na imagem do QR Code e selecionar "Copiar Imagem".');
+            }
+          },
 
           // -- Auth --
           async login() {
@@ -5324,6 +5573,9 @@
             if (val) this.refreshIcons();
           },
           showInvoiceDetailModal(val) {
+            if (val) this.refreshIcons();
+          },
+          showPixModal(val) {
             if (val) this.refreshIcons();
           },
           selectedClientId() {
