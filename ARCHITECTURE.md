@@ -1,0 +1,283 @@
+# Architectural Document & Developer/LLM Guide: BBEX Single Page Application
+
+This document provides a comprehensive technical overview of the BBEX Single Page Application (SPA). It is specifically structured to guide AI models (LLMs) and software engineers in understanding, maintaining, and extending the codebase safely and effectively.
+
+---
+
+## 1. Overview & Core Philosophy
+
+**BBEX** is a standalone Single Page Application for service pricing, client management, recurring billing/invoicing tracking, and business expense (CNPJ) closing analytics.
+
+### Key Characteristics:
+* **Single-File Co-location**: The entire application (HTML structure, CSS, reactive state, business logic, math calculations, and Firebase persistence) is co-located in one single file: [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html).
+* **No Build Step / Zero Tooling Setup**: Runs directly in the browser via CDN script tags (Vue 3 ESM, Tailwind CSS, Chart.js, Lucide Icons, Firebase v10 SDK).
+* **Self-Contained Reactive Architecture**: Powered by Vue 3 Global Build (`createApp`) with reactive data, computed properties, watchers, and methods.
+
+---
+
+## 2. Technology Stack & CDNs
+
+| Component | Technology | Source / Version | Purpose |
+|---|---|---|---|
+| **Framework** | Vue 3 (Global Build) | `unpkg.com/vue@3/dist/vue.global.js` | Reactive UI, state management, modal logic |
+| **Styling** | Tailwind CSS | `cdn.tailwindcss.com` | Utility-first responsive design, dark mode (`class` strategy) |
+| **Backend & Database** | Firebase SDK v10 | `www.gstatic.com/firebasejs/10.9.0/` | Authentication & Firestore NoSQL document database |
+| **Icons** | Lucide Icons | `unpkg.com/lucide@latest` | Iconography (rendered via DOM scanning) |
+| **Charts** | Chart.js | `cdn.jsdelivr.net/npm/chart.js` | Interactive financial trend charts |
+| **Typography** | Inter Font | `fonts.googleapis.com` | Modern, clean UI typography |
+
+---
+
+## 3. Directory Structure
+
+```text
+markup-por-dentro/
+├── index.html          # Core single-file application (HTML + CSS + Vue 3 JS + Firebase)
+├── favicon.svg         # Application icon
+└── ARCHITECTURE.md     # Architectural guide for LLMs & developers (this document)
+```
+
+---
+
+## 4. Application Architecture & Execution Lifecycle
+
+```mermaid
+flowchart TD
+    A[Page Loaded] --> B[Firebase Auth Observer initialized]
+    B --> C{Authenticated?}
+    C -- No --> D[Show Login Screen]
+    C -- Yes --> E[Load User Data from Firestore]
+    E --> F[Run Schema Migrations in loadData]
+    F --> G[Compute Invoice Statuses]
+    G --> H[Apply URL Route Hash]
+    H --> I[Render Main App View & Call refreshIcons]
+```
+
+### Lifecycle Steps:
+1. **App Mount (`mounted`)**: Initializes Firebase Auth observer (`onAuthStateChanged`).
+2. **Authentication Check**:
+   - Unauthenticated: Shows Login modal (`!isAuthenticated`).
+   - Authenticated: Fetches user document `users/{userUid}` from Firestore.
+3. **Migration & Initialization**:
+   - Executes `loadData()` which runs safety fallbacks & schema migrations for backward compatibility.
+   - Runs `computeAllInvoices()` to calculate overdue states, carry-over charges, and recurring invoice generation.
+   - Reads URL hash via `applyRoute()` (e.g. `#dashboard/clientId/invoices/serviceId`).
+   - Mounts view and triggers `refreshIcons()`.
+
+---
+
+## 5. Core Data Schema (Firestore & State)
+
+The application state lives inside Vue's `data()` object and is synchronized to Firestore as a single document per user (`users/{userUid}`), with heavy file payloads offloaded to a subcollection.
+
+### 5.1 Root State (`users/{userUid}`)
+```ts
+interface UserDocument {
+  isDark: boolean;
+  globalParams: {
+    hourlyRate: number;     // Default hourly rate (R$)
+    profitMargin: number;   // Default profit margin (%)
+    taxMargin: number;      // Default tax margin (%)
+  };
+  clients: Client[];
+  expensesHistory: ExpenseClosing[];
+}
+```
+
+### 5.2 Client & Service Data Schema
+```ts
+interface Client {
+  id: string;              // Random base36 string
+  name: string;
+  description: string;
+  services: Service[];
+}
+
+interface Service {
+  id: string;
+  name: string;
+  type: 'one-time' | 'recurring';
+  isActive: boolean | null;   // Active state for recurring services
+  hourlyRate: number;
+  profitMargin: number;       // Individual profit margin (%)
+  taxMargin: number;          // Individual tax margin (%)
+  isCollapsed: boolean;       // UI accordion state
+  items: ServiceItem[];
+  billing: BillingSettings;
+  invoices: Invoice[];
+}
+
+interface ServiceItem {
+  id: string;
+  name: string;
+  type: 'hourly' | 'fixed' | 'buffer';
+  value: number;              // Hours for 'hourly', R$ for 'fixed' / target price for 'buffer'
+  isBBEX?: boolean;           // Internal item whose revenue counts toward profit
+}
+```
+
+### 5.3 Billing & Invoicing Schema
+```ts
+interface BillingSettings {
+  enabled: boolean;
+  startDate: string;           // 'YYYY-MM-DD'
+  dayOfMonth: number;          // Day of month for recurring billing (1-31)
+  dueDays: number;             // Days to pay after issue date
+  lateFeeType: 'percent' | 'fixed';
+  lateFeeValue: number;        // e.g. 2.0 (%) or fixed R$
+  dailyInterestRate: number;   // e.g. 0.033 (% per day)
+}
+
+interface Invoice {
+  id: string;
+  period: string;              // 'one-time' or 'YYYY-MM'
+  issueDate: string;           // 'YYYY-MM-DD'
+  dueDate: string;             // 'YYYY-MM-DD'
+  baseAmount: number;
+  status: 'pending' | 'overdue' | 'paid';
+  ignoredInClosing?: boolean;  // Exclude from CNPJ closing calculations
+  fechamentoId?: string;       // Linked CNPJ closing ID
+  carryOver?: {
+    lateFee: number;
+    interest: number;
+    fromPeriod: string;
+    description: string;
+  };
+  payment?: {
+    date: string;
+    paidAmount: number;
+    notes?: string;
+    receiptName?: string;
+    receiptMimeType?: string;
+    // Note: base64 file data is stored in Firestore subcollection `users/{uid}/receipts/{invoiceId}`
+  };
+}
+```
+
+### 5.4 CNPJ Expense Closing Schema (`expensesHistory`)
+```ts
+interface ExpenseClosing {
+  id: string;
+  month: string;              // e.g. 'Janeiro 2026'
+  faturamento: number;        // Gross revenue
+  das: number;                // Simples Nacional tax
+  darf: number;               // IRRF/Pro-labore tax
+  proLaboreBruto: number;
+  custos: number;
+  proLaboreLiquido: number;   // proLaboreBruto - darf
+  lucro: number;              // faturamento - das - darf - custos - proLaboreLiquido
+  aliquotaEfetiva: number;     // ((das + darf) / faturamento) * 100
+  timestamp: number;
+}
+```
+
+---
+
+## 6. Financial & Pricing Mathematics Engine
+
+Pricing logic uses **Markup por Dentro** (inside margin pricing). Margins are expressed as percentages of the final selling price, not cost additions.
+
+### 6.1 Markup Divisor Formula
+$$\text{Divisor} = 1 - \left( \frac{\text{taxMargin}}{100} + \frac{\text{profitMargin}}{100} \right)$$
+
+### 6.2 Item Subtotal Logic (`calculateItemSubtotal`)
+* **Hourly (`type === 'hourly'`)**:
+  $$\text{Subtotal} = \text{item.value} \times \text{service.hourlyRate}$$
+* **Fixed (`type === 'fixed'`)**:
+  $$\text{Subtotal} = \text{item.value}$$
+* **Price Adjustment / Buffer (`type === 'buffer'`)**:
+  Target final price is specified in `item.value`. The required buffer cost is computed as:
+  $$\text{otherCosts} = \sum \text{subtotal of non-buffer items}$$
+  $$\text{bufferSubtotal} = (\text{targetFinalPrice} \times \text{Divisor}) - \text{otherCosts}$$
+
+### 6.3 Final Selling Price (`calculateFinalPrice`)
+$$\text{Total Costs} = \sum \text{subtotal of all items}$$
+$$\text{Final Price} = \frac{\text{Total Costs}}{\text{Divisor}}$$
+
+### 6.4 Taxes & Profit Breakdown
+* **Taxes (`calculateImpostos`)**:
+  $$\text{Impostos} = \text{Final Price} \times \left( \frac{\text{taxMargin}}{100} \right)$$
+* **Profit (`calculateLucro`)**:
+  Lucro combines standard margin profit plus buffer subtotals and internal BBEX items:
+  $$\text{Lucro} = \left( \text{Final Price} \times \frac{\text{profitMargin}}{100} \right) + \text{bufferSubtotal} + \text{bbexSubtotal}$$
+
+---
+
+## 7. Key Application Modules & Routing
+
+### 7.1 View Routing (`currentView` & URL Hashes)
+Navigation relies on `window.location.hash` parsed by `applyRoute()`:
+* `#dashboard`: Overview dashboard with metrics across all clients and Chart.js expense evolution.
+* `#dashboard/{clientId}`: Selected client workspace with services accordion.
+* `#dashboard/{clientId}/invoices/{serviceId}`: Specific service invoice management grid.
+* `#expenses`: CNPJ monthly expense closing manager.
+* `#settings`: Global default parameter configuration.
+* `#formulas`: Informational guide explaining the pricing formula.
+
+### 7.2 Lucide Icons Integration Pattern (CRITICAL)
+Lucide icons are SVG icons injected by scanning the DOM for `<i data-lucide="..."></i>`.
+Because Vue continuously updates and re-renders the DOM, dynamically rendered icons will disappear unless re-initialized.
+
+**Rule**: Whenever changing views, opening modals, or mutating items/services, call `this.refreshIcons()` wrapped in Vue's `nextTick`:
+```javascript
+refreshIcons() {
+  nextTick(() => {
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+  });
+}
+```
+
+### 7.3 Data Persistence & Debounced Cloud Sync
+* State changes trigger deep watchers on `clients`, `expensesHistory`, `globalParams`, and `isDark`.
+* `saveData()` debounces writes to Firestore by 1000ms to avoid unnecessary API calls.
+* UI reflects sync status in the sidebar header (`syncStatus`: `'synced'` \| `'syncing'` \| `'error'`).
+* **Firestore Payload Guard**: Large files (e.g. invoice payment receipt base64 strings) MUST NOT be saved in the user's primary document. They are stored in `users/{userUid}/receipts/{invoiceId}` to keep the main user document well under Firestore's 1MB limit.
+
+---
+
+## 8. Development Guidelines & Checklist for LLMs
+
+When introducing new features or refactoring code in [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html), follow these mandatory rules:
+
+### 8.1 Modifying Vue Template vs State
+1. **DOM Elements & Modals**: Place modal HTML in the main `<template v-else>` block inside `<div id="app">`. Controlled by boolean state variables (e.g., `showMyNewModal`).
+2. **State & Reactive Data**: Define initial properties in `data()`. Always ensure proper initialization to prevent `undefined` reactivity errors.
+3. **Form Inputs & Currency Parsing**:
+   - Use `parseBrCurrency(value)` when reading monetary values from text inputs (converts `"1.250,50"` or `"1250.50"` to numbers).
+   - Use `formatCurrency(number)` for displaying formatted BRL values (`R$ 1.250,50`).
+
+### 8.2 Adding New Entity Attributes or Schema Modifications
+When adding a new property to `Client`, `Service`, `ServiceItem`, or `Invoice`:
+1. Initialize the default property in creation methods (`createClient`, `createService`, `createItem`, etc.).
+2. Add migration safety logic inside `loadData()` to populate default values for pre-existing records stored in users' Firestore databases.
+
+### 8.3 Deleting Entities (Safety Modal Protocol)
+Deleting clients or services uses `showDeleteModal` and requires textual typing verification (`isDeleteConfirmed`).
+Deleting items, expenses, or invoices auto-confirms without text input. Always check `deleteEntityType` handling in `executeDelete()`.
+
+---
+
+## 9. Common Tasks & Implementation Recipes
+
+### Recipe A: Adding a New View / Navigation Option
+1. Add a new view name string (e.g., `'analytics'`) to `currentView` in `data()`.
+2. Update `applyRoute()` to parse `#analytics`.
+3. Add a sidebar navigation item with a corresponding `switchView('analytics')` action.
+4. Create a `<div v-show="currentView === 'analytics'">` section in the `<main>` tag.
+
+### Recipe B: Adding a New Service Item Type
+1. Update `newItem` and `editItemData` forms in `data()`.
+2. Add calculation logic to `calculateItemSubtotal(service, item)`.
+3. Update modal options for selecting the item type in the HTML template.
+4. Ensure `calculateServiceTotalCosts` and `calculateCustosParaPainel` handle the new type appropriately.
+
+---
+
+## 10. Summary Verification Checklist for LLM Edits
+* [ ] Code changes fit cleanly inside [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html).
+* [ ] `refreshIcons()` is invoked after state updates affecting icons.
+* [ ] Brazilian currency strings are parsed using `parseBrCurrency()`.
+* [ ] Schema additions are protected with defaults/migrations in `loadData()`.
+* [ ] Binary file uploads use subcollections rather than polluting root user document state.
