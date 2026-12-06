@@ -2090,13 +2090,8 @@ const app = createApp({
       document.body.appendChild(stage);
       return { stage, clone };
     },
-    measureWrappedTextLines(element) {
-      const textNode = Array.from(element.childNodes).find(
-        (node) => node.nodeType === Node.TEXT_NODE && node.nodeValue && node.nodeValue.trim().length > 0,
-      );
-      if (!textNode) return [];
-
-      const raw = textNode.nodeValue;
+    measureTextNodeLines(textNode) {
+      const raw = textNode.nodeValue || "";
       let startOffset = 0;
       while (startOffset < raw.length && /\s/.test(raw[startOffset])) startOffset++;
       let endOffset = raw.length;
@@ -2104,6 +2099,20 @@ const app = createApp({
       if (startOffset >= endOffset) return [];
 
       const range = document.createRange();
+      const slice = raw.slice(startOffset, endOffset);
+      range.setStart(textNode, startOffset);
+      range.setEnd(textNode, endOffset);
+      const clientRects = range.getClientRects();
+      if (
+        clientRects.length === 1 &&
+        clientRects[0].width > 0 &&
+        clientRects[0].height > 0 &&
+        !/[\r\n]/.test(slice)
+      ) {
+        const rect = clientRects[0];
+        return [{ text: slice, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }];
+      }
+
       const lines = [];
       let current = null;
 
@@ -2177,36 +2186,83 @@ const app = createApp({
 
       return lines;
     },
-    overlaySelectablePixCode(pdf, docElement, imageWidth, imageHeight, pageCount) {
-      const pixEl = docElement.querySelector(".doc-pix-code");
+    normalizePdfSelectableText(text, style, isPixCode) {
+      if (isPixCode) {
+        return String(text || "").replace(/[\r\n\t]+/g, "");
+      }
+      let out = String(text || "")
+        .replace(/\u00A0/g, " ")
+        .replace(/[\u2013\u2014]/g, "-")
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/\u2022/g, "\u00B7")
+        .replace(/\u2026/g, "...")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!out) return "";
+      if (style.textTransform === "uppercase") {
+        out = out.toLocaleUpperCase("pt-BR");
+      } else if (style.textTransform === "lowercase") {
+        out = out.toLocaleLowerCase("pt-BR");
+      }
+      return out;
+    },
+    overlaySelectableText(pdf, docElement, imageWidth, imageHeight, pageCount) {
       const docRect = docElement.getBoundingClientRect();
-      if (!pixEl || !docRect.width || !docRect.height) return;
+      if (!docRect.width || !docRect.height) return;
 
-      const lines = this.measureWrappedTextLines(pixEl);
-      if (!lines.length) return;
+      const walker = document.createTreeWalker(docElement, NodeFilter.SHOW_TEXT);
+      let textNode;
+      while ((textNode = walker.nextNode())) {
+        const parentEl = textNode.parentElement;
+        if (!parentEl) continue;
+        const tag = parentEl.tagName;
+        if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT") continue;
 
-      const computedFontSizePx = parseFloat(window.getComputedStyle(pixEl).fontSize) || 10.13;
-      const fontSizePt = (computedFontSizePx / docRect.width) * imageWidth * (72 / 25.4);
+        const style = window.getComputedStyle(parentEl);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          parseFloat(style.opacity) === 0
+        ) {
+          continue;
+        }
 
-      for (const line of lines) {
-        const pdfX = ((line.left - docRect.left) / docRect.width) * imageWidth;
-        const pdfY = ((line.top - docRect.top) / docRect.height) * imageHeight;
-        const lineWidthMm = ((line.right - line.left) / docRect.width) * imageWidth;
-        const pageIndex = Math.min(pageCount - 1, Math.max(0, Math.floor(pdfY / 297)));
-        const pageY = pdfY - pageIndex * 297;
+        const lines = this.measureTextNodeLines(textNode);
+        if (!lines.length) continue;
 
-        pdf.setPage(pageIndex + 1);
-        pdf.saveGraphicsState();
-        pdf.setFont("courier", "normal");
-        pdf.setFontSize(fontSizePt);
-        const naturalWidth = pdf.getTextWidth(line.text);
-        const horizontalScale = naturalWidth > 0 && lineWidthMm > 0 ? lineWidthMm / naturalWidth : 1;
-        pdf.text(line.text, pdfX, pageY, {
-          baseline: "top",
-          renderingMode: "invisible",
-          horizontalScale,
-        });
-        pdf.restoreGraphicsState();
+        const isPixCode = Boolean(parentEl.closest(".doc-pix-code"));
+        const fontFamily =
+          isPixCode || /mono|courier|consolas|menlo/i.test(style.fontFamily)
+            ? "courier"
+            : "helvetica";
+        const fontWeight = parseInt(style.fontWeight, 10) >= 600 ? "bold" : "normal";
+        const computedFontSizePx = parseFloat(style.fontSize) || 10.13;
+        const fontSizePt = (computedFontSizePx / docRect.width) * imageWidth * (72 / 25.4);
+
+        for (const line of lines) {
+          const lineText = this.normalizePdfSelectableText(line.text, style, isPixCode);
+          if (!lineText) continue;
+
+          const pdfX = ((line.left - docRect.left) / docRect.width) * imageWidth;
+          const pdfY = ((line.top - docRect.top) / docRect.height) * imageHeight;
+          const lineWidthMm = ((line.right - line.left) / docRect.width) * imageWidth;
+          const pageIndex = Math.min(pageCount - 1, Math.max(0, Math.floor(pdfY / 297)));
+          const pageY = pdfY - pageIndex * 297;
+
+          pdf.setPage(pageIndex + 1);
+          pdf.saveGraphicsState();
+          pdf.setFont(fontFamily, fontWeight);
+          pdf.setFontSize(fontSizePt);
+          const naturalWidth = pdf.getTextWidth(lineText);
+          const horizontalScale = naturalWidth > 0 && lineWidthMm > 0 ? lineWidthMm / naturalWidth : 1;
+          pdf.text(lineText, pdfX, pageY, {
+            baseline: "top",
+            renderingMode: "invisible",
+            horizontalScale,
+          });
+          pdf.restoreGraphicsState();
+        }
       }
     },
     async emitInvoice(mode) {
@@ -2280,15 +2336,13 @@ const app = createApp({
         // Draws the same image shifted up on each page, so content taller than
         // one A4 sheet is sliced instead of squeezed.
         let pageCount = 0;
-        for (let offset = 0, page = 0; offset < imageHeight; offset += 297, page++) {
+        for (let offset = 0, page = 0; offset < imageHeight - 0.5; offset += 297, page++) {
           if (page > 0) pdf.addPage();
           pdf.addImage(image, "JPEG", 0, -offset, imageWidth, imageHeight);
           pageCount = page + 1;
         }
 
-        if (String(this.emissionForm.pixPayload || "").trim()) {
-          this.overlaySelectablePixCode(pdf, staged.clone, imageWidth, imageHeight, pageCount);
-        }
+        this.overlaySelectableText(pdf, staged.clone, imageWidth, imageHeight, pageCount);
 
         pdf.save(invoiceFileName(this.emissionForm));
         this.showEmissionModal = false;

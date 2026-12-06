@@ -13,11 +13,11 @@
   --doc-muted: #5a6079;
 
   width: 210mm;
-  /* Slightly under the 297mm A4 height: html2pdf rounds the raster up and a
-     full-height document would spill a blank second page. */
-  min-height: 288mm;
+  /* Keep 2mm headroom below 297mm so raster rounding never spills a blank second
+     page; combined with 10mm bottom padding this gives a balanced 12mm bottom margin. */
+  min-height: 295mm;
   box-sizing: border-box;
-  padding: 12mm;
+  padding: 12mm 12mm 10mm;
   background: #ffffff;
   color: var(--doc-ink);
   font-family: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;

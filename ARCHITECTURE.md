@@ -438,9 +438,9 @@ The flow lives in the **invoices view** of a service: the `receipt-text` action 
 6. **Export** — `emitInvoice(mode)` clones `$refs.invoiceDoc` into a `#pdf-stage` appended to `<body>`:
    - `pdf`: `html2canvas` (scale 3) → flattened over white → `jsPDF` A4 (image drawn shifted up per
      page so content taller than one sheet is sliced), with an invisible selectable text layer
-     (`renderingMode: 'invisible'`) overlaid on `.doc-pix-code` using its measured DOM line rects
-     so the Pix "copia e cola" payload can be selected and copied without altering the raster
-     appearance, saved as
+     (`renderingMode: 'invisible'`) overlaid across all visible text nodes of the document using
+     measured DOM line rects (preserving exact Pix payload characters) so all invoice text can be
+     selected and copied without altering the raster appearance, saved as
      `<cliente>-fatura-<mes-referencia>.pdf` (slugified, e.g. `testes-fatura-novembro-2026.pdf`).
      **Always flatten the canvas over an opaque white canvas before `toDataURL('image/jpeg')`**:
      html2canvas leaves sub-pixel seams with alpha < 1 along element edges, and a JPEG (no alpha)
@@ -454,8 +454,9 @@ The flow lives in the **invoices view** of a service: the `receipt-text` action 
      document origin.
    - In `@media print` only `#pdf-stage` is made visible (`body * { visibility:hidden }` scope), so a
      document still mounted inside the modal can never be printed twice.
-   - `.invoice-doc` uses `min-height: 288mm` (not 297mm) so the rasterized page does not spill a blank
-     second sheet.
+   - `.invoice-doc` uses `min-height: 295mm` (with `padding: 12mm 12mm 10mm`, giving a balanced
+     `12mm` visual bottom margin on A4 while keeping 2mm headroom so raster rounding does not spill
+     a blank second sheet).
    - The document is always **light** (independent of the app theme) and uses only hex/rgb colors,
      because html2canvas does not handle every modern color function.
    - Monetary values inside the document are **never** masked by the privacy mode: the PDF is the
