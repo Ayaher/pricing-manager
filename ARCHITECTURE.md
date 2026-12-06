@@ -335,8 +335,10 @@ The app must remain usable from ~360px-wide phones to wide desktops.
 * **Verification**: at 390×844 and 360×640 there must be no horizontal scroll on `document.documentElement`; tables scroll only inside their own container.
 
 ### 8.5 Global Topbar & User Menu
-* The topbar is always visible above `<main>` (`relative z-20`): hamburger + logo on mobile, sync indicator and user menu on the right.
-* The user menu (`showUserMenu`) shows the full email in its header, a **Tema** row with a switch (`toggleTheme`) and **Sair**. It is closed by a transparent fixed backdrop (`z-20`) and by navigating/logging in/out; the dropdown itself uses `z-30`.
+* The topbar is always visible above `<main>` (`relative z-20`): hamburger + logo on mobile (logo and hamburger are `shrink-0` — without it the flex layout squashes the wordmark), and on the right the values-privacy eye + user menu.
+* The **cloud sync status lives inside the user menu** (row `Sincronizado na Nuvem` / `Sincronizando...` / `Erro de sincronização`), not in the topbar — that frees room for the logo on narrow phones. The only topbar presence left is an `alert-circle` that appears (`v-show`) when `syncStatus === 'error'`.
+* Tooltips must use the app's custom pattern (`group` + absolute chip `bg-slate-800 text-xs`), never the native `title` attribute. Keep `aria-label` for accessibility and add `group-focus-within:opacity-100` so keyboard users see it too.
+* The user menu (`showUserMenu`) shows the full email in its header, the sync row, a **Tema** row with a switch (`toggleTheme`) and **Sair**. It is closed by a transparent fixed backdrop (`z-20`) and by navigating/logging in/out; the dropdown itself uses `z-30`.
 * **Sair** opens `showLogoutModal` (standard modal, red accent) and only `confirmLogout()` calls `logout()`.
 * Never write theme state to Firestore; `watch isDark` must only call `applyTheme()`.
 
