@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BBEX | Precificação de Serviços</title>
+    <title>BBEX | Módulo Financeiro</title>
     <link rel="icon" type="image/png" href="images/bbex-logo-small.png" />
 
     <!-- Fonts -->
@@ -13,6 +13,9 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Theme bootstrap (avoids a flash before the app mounts) -->
+    <script src="js/theme-init.js"></script>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -107,7 +110,7 @@
               class="hidden dark:block h-10 w-auto mx-auto mb-2"
             />
             <p class="text-sm text-slate-500 dark:text-slate-400">
-              Entre para gerenciar seus preços
+              Entre para acessar o módulo financeiro
             </p>
           </div>
 
@@ -191,56 +194,16 @@
               <p
                 class="text-xs text-slate-700 dark:text-slate-400 uppercase tracking-widest mt-1 font-semibold"
               >
-                Gerenciador de Preços
+                Módulo Financeiro
               </p>
             </div>
-            <div class="flex items-center gap-2">
-              <button
-                @click="isMobileMenuOpen = false"
-                aria-label="Fechar menu"
-                class="lg:hidden p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700 transition flex items-center justify-center"
-              >
-                <i data-lucide="x" class="w-4 h-4"></i>
-              </button>
-              <div class="group relative flex items-center justify-center">
-                <span v-show="syncStatus === 'synced'" class="flex"
-                  ><i
-                    data-lucide="check-circle-2"
-                    class="w-4.5 h-4.5 text-emerald-500"
-                  ></i
-                ></span>
-                <span v-show="syncStatus === 'syncing'" class="flex"
-                  ><i
-                    data-lucide="loader-2"
-                    class="w-4.5 h-4.5 text-amber-500 animate-spin"
-                  ></i
-                ></span>
-                <span v-show="syncStatus === 'error'" class="flex"
-                  ><i
-                    data-lucide="alert-circle"
-                    class="w-4.5 h-4.5 text-red-500"
-                  ></i
-                ></span>
-                <div
-                  class="absolute right-0 top-full mt-2 w-max px-2 py-1 bg-slate-800 text-xs text-slate-200 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50"
-                >
-                  <span v-if="syncStatus === 'synced'">Sincronizado na Nuvem</span>
-                  <span v-else-if="syncStatus === 'syncing'">Sincronizando...</span>
-                  <span v-else-if="syncStatus === 'error'">Erro de Sincronização</span>
-                </div>
-              </div>
-              <button
-                @click="isDark = !isDark"
-                class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700 transition flex items-center justify-center"
-              >
-                <span v-show="!isDark" class="flex"
-                  ><i data-lucide="moon" class="w-4 h-4"></i
-                ></span>
-                <span v-show="isDark" class="flex"
-                  ><i data-lucide="sun" class="w-4 h-4"></i
-                ></span>
-              </button>
-            </div>
+            <button
+              @click="isMobileMenuOpen = false"
+              aria-label="Fechar menu"
+              class="lg:hidden p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700 transition flex items-center justify-center"
+            >
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
           </div>
 
           <div class="p-6 flex-1 overflow-y-auto" @click="isMobileMenuOpen = false">
@@ -324,50 +287,139 @@
               </button>
             </div>
           </div>
-
-          <div
-            class="p-4 border-t border-slate-300 dark:border-slate-800 flex flex-col gap-2 relative z-50 text-xs text-slate-600"
-          >
-            <div class="flex items-center justify-between w-full">
-              <span
-                class="truncate pr-2 text-slate-600 dark:text-slate-400 font-medium"
-                :title="userEmail"
-                >{{ userEmail }}</span
-              >
-              <button
-                @click="logout"
-                class="text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 transition-colors p-1"
-                title="Sair"
-              >
-                <i data-lucide="log-out" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
         </aside>
 
         <!-- Main Content Area -->
         <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-          <!-- Mobile top bar -->
+          <!-- Global top bar -->
           <header
-            class="lg:hidden h-14 shrink-0 flex items-center gap-2 px-3 bg-slate-50 dark:bg-slate-900 border-b border-slate-300 dark:border-slate-800 z-10"
+            class="relative z-20 h-14 shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-300 dark:border-slate-800"
           >
             <button
               @click="isMobileMenuOpen = true"
               aria-label="Abrir menu"
-              class="p-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition flex items-center justify-center"
+              class="lg:hidden p-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition flex items-center justify-center"
             >
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
-            <img
-              src="images/bbex-logo-light.png"
-              alt="BBEX"
-              class="h-6 w-auto dark:hidden"
-            />
-            <img
-              src="images/bbex-logo-dark.png"
-              alt="BBEX"
-              class="hidden dark:block h-6 w-auto"
-            />
+            <div class="lg:hidden flex items-center">
+              <img
+                src="images/bbex-logo-light.png"
+                alt="BBEX"
+                class="h-6 w-auto dark:hidden"
+              />
+              <img
+                src="images/bbex-logo-dark.png"
+                alt="BBEX"
+                class="hidden dark:block h-6 w-auto"
+              />
+            </div>
+
+            <div class="ml-auto flex items-center gap-1 sm:gap-2">
+              <!-- Cloud sync status -->
+              <div class="group relative flex items-center justify-center p-1.5">
+                <span v-show="syncStatus === 'synced'" class="flex"
+                  ><i
+                    data-lucide="check-circle-2"
+                    class="w-4 h-4 text-emerald-500"
+                  ></i
+                ></span>
+                <span v-show="syncStatus === 'syncing'" class="flex"
+                  ><i
+                    data-lucide="loader-2"
+                    class="w-4 h-4 text-amber-500 animate-spin"
+                  ></i
+                ></span>
+                <span v-show="syncStatus === 'error'" class="flex"
+                  ><i data-lucide="alert-circle" class="w-4 h-4 text-red-500"></i
+                ></span>
+                <div
+                  class="absolute right-0 top-full mt-2 w-max px-2 py-1 bg-slate-800 text-xs text-slate-200 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50"
+                >
+                  <span v-if="syncStatus === 'synced'">Sincronizado na Nuvem</span>
+                  <span v-else-if="syncStatus === 'syncing'">Sincronizando...</span>
+                  <span v-else-if="syncStatus === 'error'">Erro de Sincronização</span>
+                </div>
+              </div>
+
+              <!-- User menu -->
+              <div class="relative">
+                <button
+                  @click="toggleUserMenu"
+                  :aria-expanded="showUserMenu"
+                  aria-haspopup="menu"
+                  class="flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <i data-lucide="user" class="w-4 h-4 shrink-0"></i>
+                  <span
+                    class="max-w-[120px] sm:max-w-[200px] truncate text-xs sm:text-sm font-medium"
+                    :title="userEmail"
+                    >{{ userEmail }}</span
+                  >
+                  <i
+                    data-lucide="chevron-down"
+                    class="w-4 h-4 shrink-0 text-slate-400 transition-transform"
+                    :class="{ 'rotate-180': showUserMenu }"
+                  ></i>
+                </button>
+
+                <div
+                  v-if="showUserMenu"
+                  class="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 overflow-hidden"
+                >
+                  <div class="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700">
+                    <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
+                      Conectado como
+                    </p>
+                    <p class="text-sm text-slate-900 dark:text-white truncate" :title="userEmail">
+                      {{ userEmail }}
+                    </p>
+                  </div>
+                  <button
+                    @click="toggleTheme"
+                    role="switch"
+                    :aria-checked="isDark"
+                    class="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors text-left"
+                  >
+                    <span class="flex items-center gap-2.5">
+                      <span v-show="isDark" class="flex"
+                        ><i data-lucide="moon" class="w-4 h-4"></i
+                      ></span>
+                      <span v-show="!isDark" class="flex"
+                        ><i data-lucide="sun" class="w-4 h-4"></i
+                      ></span>
+                      Tema
+                      <span class="text-xs font-normal text-slate-500 dark:text-slate-400"
+                        >({{ isDark ? 'escuro' : 'claro' }})</span
+                      >
+                    </span>
+                    <span
+                      class="relative flex items-center w-9 h-5 rounded-full transition-colors"
+                      :class="isDark ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'"
+                    >
+                      <span
+                        class="absolute left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform"
+                        :class="isDark ? 'translate-x-4' : ''"
+                      ></span>
+                    </span>
+                  </button>
+                  <div class="my-1 border-t border-slate-200 dark:border-slate-700"></div>
+                  <button
+                    @click="openLogoutModal"
+                    class="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors text-left"
+                  >
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    Sair
+                  </button>
+                </div>
+
+                <div
+                  v-if="showUserMenu"
+                  class="fixed inset-0 z-20"
+                  @click="closeUserMenu"
+                ></div>
+              </div>
+            </div>
           </header>
 
           <main
@@ -1621,7 +1673,7 @@
                 >
                   <div
                     class="p-6 md:p-8 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors"
-                    @click="isDark = !isDark"
+                    @click="toggleTheme"
                   >
                     <div>
                       <h3
@@ -4134,6 +4186,75 @@
                 >
                   <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
                   Copiar tabela
+                </button>
+              </div>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Modal: Logout Confirmation -->
+        <transition name="fade">
+          <div
+            v-if="showLogoutModal"
+            class="fixed inset-0 z-50 flex items-center justify-center modal-root"
+          >
+            <div
+              class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+              @click="showLogoutModal = false"
+            ></div>
+            <div
+              class="bg-slate-50 dark:bg-slate-900 border border-red-500/30 dark:border-red-500/20 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+            >
+              <div
+                class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4"
+              >
+                <div class="flex items-start gap-3 min-w-0">
+                  <div
+                    class="w-10 h-10 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0"
+                  >
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3
+                      class="text-lg font-semibold text-slate-900 dark:text-white leading-tight"
+                    >
+                      Sair da conta
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Você precisará entrar novamente para acessar o módulo.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showLogoutModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <div class="p-6">
+                <p class="text-sm text-slate-700 dark:text-slate-300">
+                  Deseja encerrar a sessão agora?
+                </p>
+              </div>
+
+              <div
+                class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end gap-3"
+              >
+                <button
+                  @click="showLogoutModal = false"
+                  class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  @click="confirmLogout"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-500 transition-colors shadow flex items-center gap-2"
+                >
+                  <i data-lucide="log-out" class="w-4 h-4"></i>
+                  Sair
                 </button>
               </div>
             </div>

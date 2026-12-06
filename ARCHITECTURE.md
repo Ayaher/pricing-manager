@@ -1,12 +1,12 @@
-# Architectural Document & Developer/LLM Guide: BBEX Single Page Application
+# Architectural Document & Developer/LLM Guide: BBEX Módulo Financeiro
 
-This document provides a comprehensive technical overview of the BBEX Single Page Application (SPA). It is specifically structured to guide AI models (LLMs) and software engineers in understanding, maintaining, and extending the codebase safely and effectively.
+This document provides a comprehensive technical overview of the BBEX Módulo Financeiro Single Page Application (SPA). It is specifically structured to guide AI models (LLMs) and software engineers in understanding, maintaining, and extending the codebase safely and effectively.
 
 ---
 
 ## 1. Overview & Core Philosophy
 
-**BBEX** is a standalone Single Page Application for service pricing, client management, recurring billing/invoicing tracking, and business expense (CNPJ) closing analytics.
+**BBEX — Módulo Financeiro** is a standalone Single Page Application for service pricing, client management, recurring billing/invoicing tracking, and business expense (CNPJ) closing analytics.
 
 ### Key Characteristics:
 * **Split by responsibility**: The Vue in-DOM template lives in [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html), custom styles in [`css/styles.css`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/css/styles.css), the Tailwind Play CDN config in [`js/tailwind.config.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/tailwind.config.js), and reactive state/business logic/Firebase persistence in [`js/app.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/app.js).
@@ -14,6 +14,8 @@ This document provides a comprehensive technical overview of the BBEX Single Pag
 * **Mobile-first shell**: The sidebar becomes an off-canvas drawer below `1024px` (`isMobileMenuOpen`), with a compact top bar and shared responsive utility classes described in §8.4. Service items render as stacked cards on small screens instead of a horizontally scrolled table.
 * **Branding assets**: Official logos/icons live in [`images/`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/images). Use the pre-cropped `bbex-logo-light.png` (navy, light theme) and `bbex-logo-dark.png` (white, dark theme) through `dark:hidden` / `hidden dark:block`; `bbex-logo-small.png` is the favicon.
 * **Write-safe bootstrap**: Until the user document is fully loaded (`isDataReady === true`), the app shows a blocking loading screen and `saveData()` is a no-op. See §7.3.
+* **Global topbar**: A toolbar above `<main>` hosts the cloud-sync indicator and the user menu (email, local theme switch, logout with confirmation). The sidebar only holds brand + navigation.
+* **Local-only theme**: Light/dark is stored in `localStorage` (`bbex-theme`) and defaults to the OS `prefers-color-scheme`; it is never written to Firestore.
 * **Self-Contained Reactive Architecture**: Powered by Vue 3 Global Build (`createApp`) with reactive data, computed properties, watchers, and methods.
 
 ---
@@ -39,6 +41,7 @@ markup-por-dentro/
 ├── css/
 │   └── styles.css          # Custom CSS (scrollbars, transitions) + responsive helpers
 ├── js/
+│   ├── theme-init.js       # Head bootstrap: applies the saved/OS theme class before paint
 │   ├── tailwind.config.js  # Tailwind Play CDN config (loaded after the CDN script)
 │   └── app.js              # Vue app (data, computed, watch, methods) + Firebase integration
 ├── images/                 # Branding (see below)
@@ -51,7 +54,7 @@ markup-por-dentro/
 └── ARCHITECTURE.md         # Architectural guide for LLMs & developers (this document)
 ```
 
-**Load order in `<head>` (important)**: Tailwind CDN script → `js/tailwind.config.js` → other CDN libs → `css/styles.css`. Vue itself is the global build, and `js/app.js` is a native ES module loaded at the end of `<body>` (`type="module"` is deferred, so `#app` already exists when it runs). Keep the Tailwind config as a classic (non-module) script *after* the CDN script, otherwise `tailwind` is undefined.
+**Load order in `<head>` (important)**: `js/theme-init.js` (applies the dark class before first paint based on `localStorage`/OS) → Tailwind CDN script → `js/tailwind.config.js` → other CDN libs → `css/styles.css`. Vue itself is the global build, and `js/app.js` is a native ES module loaded at the end of `<body>` (`type="module"` is deferred, so `#app` already exists when it runs). Keep the Tailwind config as a classic (non-module) script *after* the CDN script, otherwise `tailwind` is undefined.
 
 ---
 
@@ -95,7 +98,7 @@ The application state lives inside Vue's `data()` object and is synchronized to 
 ### 5.1 Root State (`users/{userUid}`)
 ```ts
 interface UserDocument {
-  isDark: boolean;
+  // Note: theme (isDark) is NOT stored here anymore — it lives in localStorage.
   globalParams: {
     hourlyRate: number;     // Default hourly rate (R$)
     profitMargin: number;   // Default profit margin (%)
@@ -268,10 +271,11 @@ refreshIcons() {
 ```
 
 ### 7.3 Data Persistence & Debounced Cloud Sync
-* State changes trigger deep watchers on `clients`, `expensesHistory`, `globalParams`, and `isDark`.
+* State changes trigger deep watchers on `clients`, `expensesHistory`, and `globalParams`. Theme changes never call `saveData()`.
+* **Theme**: `isDark` is initialized from `localStorage["bbex-theme"]` (`'dark'`/`'light'`); when absent, `prefers-color-scheme` decides. A `matchMedia` listener keeps following the OS while no preference is stored; `toggleTheme()` persists the explicit choice. `applyTheme()` runs at mount so loading/login already use the right theme.
 * **Load gate (critical)**: `saveData()` returns immediately while `isDataReady` is `false`. `loadData()` starts by clearing pending sync timers, and only enables writes after hydration + one `nextTick`. This prevents load-induced overwrites/races on Firestore. `logout()` also drops pending timers and readiness. Never call `saveData()` from hydration code without re-enabling the gate afterwards.
 * `saveData()` debounces writes to Firestore by 1000ms to avoid unnecessary API calls.
-* UI reflects sync status in the sidebar header (`syncStatus`: `'synced'` \| `'syncing'` \| `'error'`).
+* UI reflects sync status in the global topbar, next to the user menu (`syncStatus`: `'synced'` \| `'syncing'` \| `'error'`).
 * **Firestore Payload Guard**: Large files (e.g. invoice payment receipt base64 strings) MUST NOT be saved in the user's primary document. They are stored in `users/{userUid}/receipts/{invoiceId}` to keep the main user document well under Firestore's 1MB limit.
 
 ---
@@ -310,7 +314,13 @@ The app must remain usable from ~360px-wide phones to wide desktops.
 * **Mobile item cards**: the items table is desktop-only (`hidden lg:block`); below `lg` each item renders as a card. Fixed-cost items show only the `CUSTO FIXO` tag (no extra label) and the subtotal right-aligned; hourly items also show `X h × R$ Y`. Buffer items use the amber card variant.
 * **Verification**: at 390×844 and 360×640 there must be no horizontal scroll on `document.documentElement`; tables scroll only inside their own container.
 
-### 8.5 Modal (popup) Standard
+### 8.5 Global Topbar & User Menu
+* The topbar is always visible above `<main>` (`relative z-20`): hamburger + logo on mobile, sync indicator and user menu on the right.
+* The user menu (`showUserMenu`) shows the full email in its header, a **Tema** row with a switch (`toggleTheme`) and **Sair**. It is closed by a transparent fixed backdrop (`z-20`) and by navigating/logging in/out; the dropdown itself uses `z-30`.
+* **Sair** opens `showLogoutModal` (standard modal, red accent) and only `confirmLogout()` calls `logout()`.
+* Never write theme state to Firestore; `watch isDark` must only call `applyTheme()`.
+
+### 8.6 Modal (popup) Standard
 All modals follow the header used by “Detalhamento da Fatura”:
 1. `p-5 sm:p-6` header with a **colored 10×10 icon badge**, title (`text-lg`, `leading-tight`) and a one-line **subtitle** (`text-xs`, `text-slate-500`).
 2. Close button at the top-right with `aria-label="Fechar"` (`<i data-lucide="x">`). There is **no “Fechar” action in the footer**.
@@ -346,6 +356,6 @@ All modals follow the header used by “Detalhamento da Fatura”:
 * [ ] New service-level actions go into the kebab menu (`serviceMenuAction`), not as extra header buttons.
 * [ ] Branding uses `images/bbex-logo-light.png` + `images/bbex-logo-dark.png` (never the 2000×2000 originals directly).
 * [ ] Nothing writes to Firestore before `isDataReady`; hydration never triggers `saveData()`.
-* [ ] New modals follow §8.5 (icon + title + subtitle + X, right-aligned footer, no footer “Fechar”).
+* [ ] New modals follow §8.6 (icon + title + subtitle + X, right-aligned footer, no footer “Fechar”).
 * [ ] Accordion toggles use the `chevron-down`/`chevron-right` pair wrapped in `v-show` spans.
 * [ ] No horizontal page scroll at 390px and 360px widths.
