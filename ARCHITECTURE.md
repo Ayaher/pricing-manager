@@ -337,6 +337,8 @@ All modals follow the header used by “Detalhamento da Fatura”:
 3. Footers use `flex justify-end gap-3` — actions are always right-aligned. Forms keep `Cancelar` + primary action; destructive actions use the red variant.
 4. Icon/color map: clients `user-plus`/`user` (blue), services `briefcase` (brand), items `package` (blue), adjustments `target` (amber), deletion `alert-triangle` (red), expenses/payment `receipt` (brand/emerald), billing `settings-2` (brand), invoice `file-text` (brand), Pix `qr-code` (purple), breakdown `table` (emerald).
 5. Dynamic titles are allowed (e.g. delete/expense); always add a short subtitle instead of repeating the body warning.
+6. **Primary buttons** always use `text-white` on `bg-brand-500/600` — never `text-slate-900` (that pairing came from the old teal accent and becomes unreadable on the navy).
+7. **Checkboxes** are a `peer` input + a sibling `div` for the box + a sibling `<i data-lucide="check">` revealed with `peer-checked:opacity-100`. The icon must be a **sibling** of the input: `peer-checked:` only matches following siblings, so nesting it inside the box keeps it permanently hidden.
 
 ---
 

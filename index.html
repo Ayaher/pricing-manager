@@ -2347,7 +2347,7 @@
                 </button>
                 <button
                   @click="createClient"
-                  class="px-5 py-2 rounded-lg text-sm font-medium text-slate-900 dark:text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
                 >
                   Criar Cliente
                 </button>
@@ -2445,20 +2445,17 @@
                   v-if="newService.type === 'recurring'"
                   class="flex items-start gap-3 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg cursor-pointer hover:bg-emerald-500/20 transition-colors"
                 >
-                  <div class="relative flex items-center mt-0.5">
+                  <div class="relative flex items-center mt-0.5 shrink-0">
                     <input
                       type="checkbox"
                       v-model="newService.isActive"
                       class="peer sr-only"
                     />
-                    <div
-                      class="w-4 h-4 rounded border border-emerald-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 flex items-center justify-center"
-                    >
-                      <i
-                        data-lucide="check"
-                        class="w-3 h-3 text-slate-900 opacity-0 peer-checked:opacity-100"
-                      ></i>
-                    </div>
+                    <div class="w-4 h-4 rounded border border-emerald-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 transition-colors"></div>
+                    <i
+                      data-lucide="check"
+                      class="absolute inset-0 m-auto w-3 h-3 text-slate-900 opacity-0 scale-75 peer-checked:opacity-100 peer-checked:scale-100 transition-all pointer-events-none"
+                    ></i>
                   </div>
                   <div>
                     <span
@@ -2484,7 +2481,7 @@
                 </button>
                 <button
                   @click="createService"
-                  class="px-5 py-2 rounded-lg text-sm font-medium text-slate-900 dark:text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
                 >
                   Adicionar Serviço
                 </button>
@@ -2514,7 +2511,7 @@
                   </div>
                   <div class="min-w-0">
                     <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
-                      Adicionar Serviço Item
+                      Adicionar Item de Serviço
                     </h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       Descreva o item e como ele será cobrado.
@@ -2616,20 +2613,17 @@
                 <label
                   class="flex items-start gap-3 p-3 bg-brand-500/10 border border-brand-500/20 rounded-lg cursor-pointer hover:bg-brand-500/20 transition-colors"
                 >
-                  <div class="relative flex items-center mt-0.5">
+                  <div class="relative flex items-center mt-0.5 shrink-0">
                     <input
                       type="checkbox"
                       v-model="newItem.isBBEX"
                       class="peer sr-only"
                     />
-                    <div
-                      class="w-4 h-4 rounded border border-brand-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-brand-500 peer-checked:border-brand-500 flex items-center justify-center"
-                    >
-                      <i
-                        data-lucide="check"
-                        class="w-3 h-3 text-white opacity-0 peer-checked:opacity-100"
-                      ></i>
-                    </div>
+                    <div class="w-4 h-4 rounded border border-brand-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-brand-500 peer-checked:border-brand-500 transition-colors"></div>
+                    <i
+                      data-lucide="check"
+                      class="absolute inset-0 m-auto w-3 h-3 text-white opacity-0 scale-75 peer-checked:opacity-100 peer-checked:scale-100 transition-all pointer-events-none"
+                    ></i>
                   </div>
                   <div>
                     <span
@@ -2654,7 +2648,7 @@
                 </button>
                 <button
                   @click="createItem"
-                  class="px-5 py-2 rounded-lg text-sm font-medium text-slate-900 dark:text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
                 >
                   Adicionar Item
                 </button>
@@ -2736,7 +2730,7 @@
                 </button>
                 <button
                   @click="saveEditClient"
-                  class="px-5 py-2 rounded-lg text-sm font-medium text-slate-900 dark:text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
                 >
                   Salvar Cliente
                 </button>
@@ -2806,7 +2800,7 @@
                 </button>
                 <button
                   @click="confirmDuplicateService"
-                  class="px-5 py-2 rounded-lg text-sm font-medium text-slate-900 dark:text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
                 >
                   Duplicar
                 </button>
@@ -2951,20 +2945,17 @@
                   v-if="editServiceData.type === 'recurring'"
                   class="flex items-start gap-3 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg cursor-pointer hover:bg-emerald-500/20 transition-colors"
                 >
-                  <div class="relative flex items-center mt-0.5">
+                  <div class="relative flex items-center mt-0.5 shrink-0">
                     <input
                       type="checkbox"
                       v-model="editServiceData.isActive"
                       class="peer sr-only"
                     />
-                    <div
-                      class="w-4 h-4 rounded border border-emerald-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 flex items-center justify-center"
-                    >
-                      <i
-                        data-lucide="check"
-                        class="w-3 h-3 text-slate-900 opacity-0 peer-checked:opacity-100"
-                      ></i>
-                    </div>
+                    <div class="w-4 h-4 rounded border border-emerald-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 transition-colors"></div>
+                    <i
+                      data-lucide="check"
+                      class="absolute inset-0 m-auto w-3 h-3 text-slate-900 opacity-0 scale-75 peer-checked:opacity-100 peer-checked:scale-100 transition-all pointer-events-none"
+                    ></i>
                   </div>
                   <div>
                     <span
@@ -2990,7 +2981,7 @@
                 </button>
                 <button
                   @click="saveEditService"
-                  class="px-5 py-2 rounded-lg text-sm font-medium text-slate-900 dark:text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
                 >
                   Salvar Serviço
                 </button>
@@ -3019,7 +3010,7 @@
                   </div>
                   <div class="min-w-0">
                     <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
-                      Editar Serviço Item
+                      Editar Item de Serviço
                     </h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       Atualize os dados do item.
@@ -3121,20 +3112,17 @@
                 <label
                   class="flex items-start gap-3 p-3 bg-brand-500/10 border border-brand-500/20 rounded-lg cursor-pointer hover:bg-brand-500/20 transition-colors"
                 >
-                  <div class="relative flex items-center mt-0.5">
+                  <div class="relative flex items-center mt-0.5 shrink-0">
                     <input
                       type="checkbox"
                       v-model="editItemData.isBBEX"
                       class="peer sr-only"
                     />
-                    <div
-                      class="w-4 h-4 rounded border border-brand-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-brand-500 peer-checked:border-brand-500 flex items-center justify-center"
-                    >
-                      <i
-                        data-lucide="check"
-                        class="w-3 h-3 text-white opacity-0 peer-checked:opacity-100"
-                      ></i>
-                    </div>
+                    <div class="w-4 h-4 rounded border border-brand-500/50 bg-slate-200 dark:bg-slate-800 peer-checked:bg-brand-500 peer-checked:border-brand-500 transition-colors"></div>
+                    <i
+                      data-lucide="check"
+                      class="absolute inset-0 m-auto w-3 h-3 text-white opacity-0 scale-75 peer-checked:opacity-100 peer-checked:scale-100 transition-all pointer-events-none"
+                    ></i>
                   </div>
                   <div>
                     <span
@@ -3158,7 +3146,7 @@
                   </button>
                   <button
                     @click="saveEditItem"
-                    class="px-4 py-2 text-sm font-medium text-slate-900 dark:text-white bg-brand-500 hover:bg-brand-400 rounded-lg transition-colors shadow-sm"
+                    class="px-4 py-2 text-sm font-medium text-white bg-brand-500 hover:bg-brand-400 rounded-lg transition-colors shadow-sm"
                   >
                     Salvar
                   </button>
@@ -3598,7 +3586,7 @@
                   </button>
                   <button
                     @click="saveNewExpense"
-                    class="px-5 py-2 rounded-lg text-sm font-medium text-slate-900 text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                    class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
                   >
                     Salvar Fechamento
                   </button>
