@@ -2090,6 +2090,125 @@ const app = createApp({
       document.body.appendChild(stage);
       return { stage, clone };
     },
+    measureWrappedTextLines(element) {
+      const textNode = Array.from(element.childNodes).find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.nodeValue && node.nodeValue.trim().length > 0,
+      );
+      if (!textNode) return [];
+
+      const raw = textNode.nodeValue;
+      let startOffset = 0;
+      while (startOffset < raw.length && /\s/.test(raw[startOffset])) startOffset++;
+      let endOffset = raw.length;
+      while (endOffset > startOffset && /\s/.test(raw[endOffset - 1])) endOffset--;
+      if (startOffset >= endOffset) return [];
+
+      const range = document.createRange();
+      const lines = [];
+      let current = null;
+
+      for (let i = startOffset; i < endOffset; i++) {
+        range.setStart(textNode, i);
+        range.setEnd(textNode, i + 1);
+        const rect = range.getBoundingClientRect();
+        const hasBox = rect.height > 0 && rect.width > 0;
+
+        if (!current) {
+          current = {
+            start: i,
+            end: i + 1,
+            left: hasBox ? rect.left : Infinity,
+            right: hasBox ? rect.right : -Infinity,
+            top: hasBox ? rect.top : 0,
+            bottom: hasBox ? rect.bottom : 0,
+            height: hasBox ? rect.height : 0,
+            hasBox,
+          };
+          continue;
+        }
+
+        if (hasBox && current.hasBox && Math.abs(rect.top - current.top) > current.height * 0.5) {
+          lines.push({
+            text: raw.slice(current.start, current.end),
+            left: current.left,
+            right: current.right,
+            top: current.top,
+            bottom: current.bottom,
+          });
+          current = {
+            start: i,
+            end: i + 1,
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            height: rect.height,
+            hasBox: true,
+          };
+        } else {
+          current.end = i + 1;
+          if (hasBox) {
+            if (!current.hasBox) {
+              current.left = rect.left;
+              current.right = rect.right;
+              current.top = rect.top;
+              current.bottom = rect.bottom;
+              current.height = rect.height;
+              current.hasBox = true;
+            } else {
+              current.left = Math.min(current.left, rect.left);
+              current.right = Math.max(current.right, rect.right);
+              current.top = Math.min(current.top, rect.top);
+              current.bottom = Math.max(current.bottom, rect.bottom);
+            }
+          }
+        }
+      }
+
+      if (current && current.hasBox) {
+        lines.push({
+          text: raw.slice(current.start, current.end),
+          left: current.left,
+          right: current.right,
+          top: current.top,
+          bottom: current.bottom,
+        });
+      }
+
+      return lines;
+    },
+    overlaySelectablePixCode(pdf, docElement, imageWidth, imageHeight, pageCount) {
+      const pixEl = docElement.querySelector(".doc-pix-code");
+      const docRect = docElement.getBoundingClientRect();
+      if (!pixEl || !docRect.width || !docRect.height) return;
+
+      const lines = this.measureWrappedTextLines(pixEl);
+      if (!lines.length) return;
+
+      const computedFontSizePx = parseFloat(window.getComputedStyle(pixEl).fontSize) || 10.13;
+      const fontSizePt = (computedFontSizePx / docRect.width) * imageWidth * (72 / 25.4);
+
+      for (const line of lines) {
+        const pdfX = ((line.left - docRect.left) / docRect.width) * imageWidth;
+        const pdfY = ((line.top - docRect.top) / docRect.height) * imageHeight;
+        const lineWidthMm = ((line.right - line.left) / docRect.width) * imageWidth;
+        const pageIndex = Math.min(pageCount - 1, Math.max(0, Math.floor(pdfY / 297)));
+        const pageY = pdfY - pageIndex * 297;
+
+        pdf.setPage(pageIndex + 1);
+        pdf.saveGraphicsState();
+        pdf.setFont("courier", "normal");
+        pdf.setFontSize(fontSizePt);
+        const naturalWidth = pdf.getTextWidth(line.text);
+        const horizontalScale = naturalWidth > 0 && lineWidthMm > 0 ? lineWidthMm / naturalWidth : 1;
+        pdf.text(line.text, pdfX, pageY, {
+          baseline: "top",
+          renderingMode: "invisible",
+          horizontalScale,
+        });
+        pdf.restoreGraphicsState();
+      }
+    },
     async emitInvoice(mode) {
       if (this.emissionBlockers.length > 0) return;
       this.persistEmission();
@@ -2160,9 +2279,15 @@ const app = createApp({
 
         // Draws the same image shifted up on each page, so content taller than
         // one A4 sheet is sliced instead of squeezed.
+        let pageCount = 0;
         for (let offset = 0, page = 0; offset < imageHeight; offset += 297, page++) {
           if (page > 0) pdf.addPage();
           pdf.addImage(image, "JPEG", 0, -offset, imageWidth, imageHeight);
+          pageCount = page + 1;
+        }
+
+        if (String(this.emissionForm.pixPayload || "").trim()) {
+          this.overlaySelectablePixCode(pdf, staged.clone, imageWidth, imageHeight, pageCount);
         }
 
         pdf.save(invoiceFileName(this.emissionForm));

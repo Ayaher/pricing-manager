@@ -437,7 +437,10 @@ The flow lives in the **invoices view** of a service: the `receipt-text` action 
    (`saveData()`, so it respects `isDataReady`); only after that the document is rendered.
 6. **Export** — `emitInvoice(mode)` clones `$refs.invoiceDoc` into a `#pdf-stage` appended to `<body>`:
    - `pdf`: `html2canvas` (scale 3) → flattened over white → `jsPDF` A4 (image drawn shifted up per
-     page so content taller than one sheet is sliced), saved as
+     page so content taller than one sheet is sliced), with an invisible selectable text layer
+     (`renderingMode: 'invisible'`) overlaid on `.doc-pix-code` using its measured DOM line rects
+     so the Pix "copia e cola" payload can be selected and copied without altering the raster
+     appearance, saved as
      `<cliente>-fatura-<mes-referencia>.pdf` (slugified, e.g. `testes-fatura-novembro-2026.pdf`).
      **Always flatten the canvas over an opaque white canvas before `toDataURL('image/jpeg')`**:
      html2canvas leaves sub-pixel seams with alpha < 1 along element edges, and a JPEG (no alpha)
