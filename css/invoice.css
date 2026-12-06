@@ -37,6 +37,15 @@
   border-color: transparent;
 }
 
+/* html2canvas probes font baselines by appending <div><span>...</span><img></div>
+   directly to <body>. Tailwind's preflight sets `img { display: block }`, which
+   pushes that 1x1 probe image onto a new line and shifts every rendered text
+   line downward in the exported PDF. Keep probe images inline without affecting
+   app or invoice images (which live inside #app and #pdf-stage). */
+body > div:not(#app):not(#pdf-stage) > img {
+  display: inline;
+}
+
 /* ---------- Header ---------- */
 .doc-head {
   background: var(--doc-navy);

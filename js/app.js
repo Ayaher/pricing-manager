@@ -2132,6 +2132,9 @@ const app = createApp({
 
       this.isGeneratingPdf = true;
       try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
         const canvas = await window.html2canvas(staged.clone, {
           scale: 3,
           useCORS: true,

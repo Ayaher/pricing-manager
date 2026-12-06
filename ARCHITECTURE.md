@@ -463,6 +463,10 @@ The flow lives in the **invoices view** of a service: the `receipt-text` action 
    - Never leave an element inside `.invoice-doc` with a non-transparent `border-color` and a zero
      `border-width`: the document resets them (`.invoice-doc, .invoice-doc * { border-color:
      transparent }`) and re-declares the borders it wants after that rule.
+   - `html2canvas` measures font baselines using a temporary `<div><span>...</span><img></div>`
+     appended directly to `<body>`, so `css/invoice.css` overrides Tailwind preflight's
+     `img { display: block }` with `body > div:not(#app):not(#pdf-stage) > img { display: inline; }`
+     to prevent text from shifting downward in the PDF.
 
 ---
 
