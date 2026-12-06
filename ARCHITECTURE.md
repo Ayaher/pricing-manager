@@ -201,6 +201,22 @@ $$\text{Final Price} = \frac{\text{Total Costs}}{\text{Divisor}}$$
   Lucro combines standard margin profit plus buffer subtotals and internal BBEX items:
   $$\text{Lucro} = \left( \text{Final Price} \times \frac{\text{profitMargin}}{100} \right) + \text{bufferSubtotal} + \text{bbexSubtotal}$$
 
+### 6.5 Client-Facing Breakdown (`clientInvoiceBreakdown`)
+The service card exposes a **"Detalhamento para o Cliente"** action that opens a modal with the same
+items the client is charged for, but without revealing markup, taxes or internal adjustments.
+
+* **Buffer items are hidden.** `buffer` entries are internal pricing adjustments, not services. Their
+  value is diluted proportionally into the real items.
+* **Scaling factor**: $\text{factor} = \dfrac{\text{Final Price}}{\sum \text{subtotal of real items
+  (type !== 'buffer', subtotal > 0)}}$. Each real item (including `isBBEX` items) is displayed as
+  $\text{subtotal} \times \text{factor}$.
+* **Exact totals**: values are rounded with the largest-remainder method so the displayed lines add
+  up **exactly** to `calculateFinalPrice(service)` (never off by one cent).
+* **Copy to spreadsheet**: the modal copies a TSV (plain text) **and** an HTML table with columns
+  `Item` / `Valor (R$)`, so pasting into Google Sheets or Excel fills real cells.
+* If the service has no real items (e.g. priced only through an adjustment), the modal shows a single
+  "Serviço" line carrying the final price so the breakdown is never empty.
+
 ---
 
 ## 7. Key Application Modules & Routing

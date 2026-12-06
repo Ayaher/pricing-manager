@@ -812,6 +812,14 @@
                     </div>
 
                     <button
+                      @click.stop="openClientInvoiceModal(service)"
+                      class="text-slate-700 dark:text-slate-400 hover:text-emerald-500 transition-colors p-1"
+                      title="Detalhamento para o Cliente"
+                    >
+                      <span><i data-lucide="table" class="w-4 h-4"></i></span>
+                    </button>
+
+                    <button
                       @click.stop="openInvoiceView(service.id)"
                       class="text-slate-700 dark:text-slate-400 hover:text-purple-500 transition-colors p-1"
                       title="Gerenciar Faturas"
@@ -3634,6 +3642,147 @@
           </div>
         </transition>
 
+        <!-- Modal: Client-Facing Invoice Breakdown -->
+        <transition name="fade">
+          <div
+            v-if="showClientInvoiceModal && clientInvoiceService"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
+            <div
+              class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+              @click="closeClientInvoiceModal"
+            ></div>
+            <div
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh]"
+            >
+              <div
+                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
+              >
+                <div class="flex items-center gap-3">
+                  <div
+                    class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
+                  >
+                    <i data-lucide="table" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <h3
+                      class="text-lg font-semibold text-slate-900 dark:text-white leading-tight"
+                    >
+                      Detalhamento da Fatura
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {{ selectedClient?.name }} · {{ clientInvoiceService.name }}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="closeClientInvoiceModal"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <div class="p-6 space-y-4 overflow-y-auto">
+                <div
+                  class="bg-white dark:bg-slate-800/40 border border-slate-300 dark:border-slate-700/60 rounded-xl overflow-hidden"
+                >
+                  <table class="w-full text-sm">
+                    <thead
+                      class="bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider border-b border-slate-300 dark:border-slate-700/60"
+                    >
+                      <tr>
+                        <th class="px-4 py-3 text-left font-semibold">Item</th>
+                        <th class="px-4 py-3 text-right font-semibold w-32">
+                          Valor
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody
+                      class="divide-y divide-slate-200 dark:divide-slate-700/60"
+                    >
+                      <tr
+                        v-for="line in clientInvoiceBreakdown.items"
+                        :key="line.id"
+                      >
+                        <td class="px-4 py-2.5 text-slate-700 dark:text-slate-300">
+                          {{ line.name }}
+                        </td>
+                        <td
+                          class="px-4 py-2.5 text-right font-medium text-slate-900 dark:text-slate-200 whitespace-nowrap"
+                        >
+                          {{ formatCurrency(line.value) }}
+                        </td>
+                      </tr>
+                      <tr v-if="clientInvoiceBreakdown.items.length === 0">
+                        <td
+                          colspan="2"
+                          class="px-4 py-8 text-center text-slate-500 dark:text-slate-400 italic text-xs"
+                        >
+                          Nenhum item adicionado a este serviço.
+                        </td>
+                      </tr>
+                    </tbody>
+                    <tfoot
+                      class="border-t border-slate-300 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/60"
+                    >
+                      <tr>
+                        <td
+                          class="px-4 py-3 text-sm font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                        >
+                          Total
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right text-lg font-bold text-slate-900 dark:text-white whitespace-nowrap"
+                        >
+                          {{ formatCurrency(clientInvoiceBreakdown.total) }}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <p
+                  class="text-[11px] text-slate-500 dark:text-slate-400 flex items-start gap-1.5 leading-relaxed"
+                >
+                  <i data-lucide="info" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
+                  <span
+                    >Os valores acima já incluem todos os custos e tributos
+                    aplicáveis.</span
+                  >
+                </p>
+
+                <div
+                  v-if="clientInvoiceCopyStatus"
+                  class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center gap-2"
+                >
+                  <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
+                  <span>Tabela copiada para a área de transferência!</span>
+                </div>
+              </div>
+
+              <div
+                class="p-4 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-between items-center gap-3"
+              >
+                <button
+                  @click="copyClientInvoiceTable"
+                  :disabled="clientInvoiceBreakdown.items.length === 0"
+                  class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow"
+                >
+                  <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+                  Copiar tabela
+                </button>
+                <button
+                  @click="closeClientInvoiceModal"
+                  class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors font-medium"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        </transition>
+
       </template>
     </div>
 
@@ -3815,11 +3964,99 @@
             pixCopyStatus: null,
             pixSaveSuccess: false,
             pixSaveTimeout: null,
+
+            // Client-Facing Invoice Breakdown
+            showClientInvoiceModal: false,
+            clientInvoiceServiceId: null,
+            clientInvoiceCopyStatus: false,
+            clientInvoiceCopyTimeout: null,
           };
         },
         computed: {
           selectedClient() {
             return this.clients.find((c) => c.id === this.selectedClientId);
+          },
+          clientInvoiceService() {
+            if (!this.selectedClient || !this.clientInvoiceServiceId)
+              return null;
+            return (
+              this.selectedClient.services.find(
+                (service) => service.id === this.clientInvoiceServiceId,
+              ) || null
+            );
+          },
+          clientInvoiceBreakdown() {
+            const service = this.clientInvoiceService;
+            if (!service) return { items: [], total: 0 };
+
+            // Buffer items are internal pricing adjustments and must not be
+            // exposed to the client. Their value is diluted into the real items.
+            const realItems = (service.items || [])
+              .filter((item) => item.type !== "buffer")
+              .map((item) => ({
+                id: item.id,
+                name: item.name,
+                subtotal: this.calculateItemSubtotal(service, item),
+              }))
+              .filter((item) => item.subtotal > 0);
+
+            const finalPrice = this.calculateFinalPrice(service);
+            const totalCents = Math.round(finalPrice * 100);
+            if (realItems.length === 0) {
+              // Services priced only through an adjustment have no real item to
+              // list, so present the amount as a single lump-sum line.
+              const items =
+                totalCents > 0
+                  ? [
+                      {
+                        id: "__service__",
+                        name: "Serviço",
+                        value: totalCents / 100,
+                      },
+                    ]
+                  : [];
+              return { items, total: totalCents / 100 };
+            }
+
+            const realCosts = realItems.reduce(
+              (sum, item) => sum + item.subtotal,
+              0,
+            );
+            const factor = realCosts > 0 ? finalPrice / realCosts : 0;
+
+            const entries = realItems.map((item) => {
+              const exactCents = item.subtotal * factor * 100;
+              const cents = Math.floor(exactCents);
+              return {
+                id: item.id,
+                name: item.name,
+                cents,
+                remainder: exactCents - cents,
+              };
+            });
+
+            // Largest remainder method: distribute the leftover cents so the
+            // lines add up exactly to the final price shown to the admin.
+            let missingCents =
+              totalCents - entries.reduce((sum, entry) => sum + entry.cents, 0);
+            const byRemainder = [...entries].sort(
+              (a, b) => b.remainder - a.remainder,
+            );
+            let cursor = 0;
+            while (missingCents > 0) {
+              byRemainder[cursor % byRemainder.length].cents += 1;
+              missingCents -= 1;
+              cursor += 1;
+            }
+
+            return {
+              items: entries.map((entry) => ({
+                id: entry.id,
+                name: entry.name,
+                value: entry.cents / 100,
+              })),
+              total: totalCents / 100,
+            };
           },
           pixInvoice() {
             if (!this.selectedInvoiceService || !this.pixInvoiceId) return null;
@@ -4892,6 +5129,95 @@
                 });
               });
             });
+          },
+          openClientInvoiceModal(service) {
+            this.clientInvoiceServiceId = service.id;
+            this.showClientInvoiceModal = true;
+            this.clientInvoiceCopyStatus = false;
+            this.refreshIcons();
+          },
+          closeClientInvoiceModal() {
+            this.showClientInvoiceModal = false;
+            this.clientInvoiceServiceId = null;
+            this.clientInvoiceCopyStatus = false;
+            if (this.clientInvoiceCopyTimeout) {
+              clearTimeout(this.clientInvoiceCopyTimeout);
+              this.clientInvoiceCopyTimeout = null;
+            }
+          },
+          copyClientInvoiceTable() {
+            const breakdown = this.clientInvoiceBreakdown;
+            if (!breakdown.items.length) return;
+
+            const money = (value) => value.toFixed(2).replace(".", ",");
+            const rows = [
+              ["Item", "Valor (R$)"],
+              ...breakdown.items.map((item) => [item.name, money(item.value)]),
+              ["Total", money(breakdown.total)],
+            ];
+            const tsv = rows.map((row) => row.join("\t")).join("\n");
+
+            const escapeHtml = (value) =>
+              String(value).replace(
+                /[&<>"']/g,
+                (char) =>
+                  ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;",
+                  })[char],
+              );
+            const htmlRows = rows
+              .map(
+                (row) =>
+                  `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`,
+              )
+              .join("");
+            const html = `<table border="1" cellspacing="0" cellpadding="4">${htmlRows}</table>`;
+
+            const showCopied = () => {
+              this.clientInvoiceCopyStatus = true;
+              if (this.clientInvoiceCopyTimeout)
+                clearTimeout(this.clientInvoiceCopyTimeout);
+              this.clientInvoiceCopyTimeout = setTimeout(() => {
+                this.clientInvoiceCopyStatus = false;
+                this.clientInvoiceCopyTimeout = null;
+              }, 2500);
+            };
+
+            const fallbackCopy = () => {
+              const el = document.createElement("textarea");
+              el.value = tsv;
+              document.body.appendChild(el);
+              el.select();
+              document.execCommand("copy");
+              document.body.removeChild(el);
+              showCopied();
+            };
+
+            if (navigator.clipboard && window.ClipboardItem) {
+              navigator.clipboard
+                .write([
+                  new window.ClipboardItem({
+                    "text/plain": new Blob([tsv], { type: "text/plain" }),
+                    "text/html": new Blob([html], { type: "text/html" }),
+                  }),
+                ])
+                .then(showCopied)
+                .catch((err) => {
+                  console.error("Erro ao copiar tabela:", err);
+                  fallbackCopy();
+                });
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard
+                .writeText(tsv)
+                .then(showCopied)
+                .catch(() => fallbackCopy());
+            } else {
+              fallbackCopy();
+            }
           },
           openInvoiceView(serviceId) {
             if (!this.selectedClientId) return;
