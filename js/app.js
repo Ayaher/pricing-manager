@@ -13,6 +13,22 @@ import {
   deleteDoc,
 } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 
+import { validatePixPayload, buildQrCodeDataUrl } from "./pix.js";
+import {
+  formatDocument,
+  formatZip,
+  formatDateBR,
+  formatMoneyBR,
+  cityLine,
+  nextInvoiceNumber,
+  emissionTotals,
+  currentMonthLabel,
+  previousMonthLabel,
+  defaultEmission,
+  validateEmission,
+  invoiceFileName,
+} from "./invoice.js";
+
 const firebaseConfig = {
   apiKey: "AIzaSyCXG1lmJacdOFfr4zZTkz5lHaA9oGk6NJo",
   authDomain: "bbex-management.firebaseapp.com",
@@ -53,6 +69,19 @@ const resolveInitialValuesHidden = () => {
   }
 };
 
+const emptyClientForm = () => ({
+  name: "",
+  description: "",
+  document: "",
+  address: "",
+  district: "",
+  city: "",
+  state: "",
+  zip: "",
+  email: "",
+  phone: "",
+});
+
 const app = createApp({
   data() {
     return {
@@ -79,6 +108,21 @@ const app = createApp({
         profitMargin: 50,
         taxMargin: 15,
       },
+      issuer: {
+        legalName: "",
+        document: "",
+        address: "",
+        district: "",
+        city: "",
+        state: "",
+        zip: "",
+        email: "",
+        phone: "",
+        site: "",
+        footerNote: "",
+        bank: { name: "", agency: "", account: "" },
+      },
+      showIssuerBank: false,
       clients: [],
       expensesHistory: [],
 
@@ -94,7 +138,7 @@ const app = createApp({
       showNewBufferModal: false,
 
       // Forms
-      newClient: { name: "", description: "" },
+      newClient: emptyClientForm(),
       newService: {
         name: "",
         type: "one-time",
@@ -107,7 +151,7 @@ const app = createApp({
 
       // Edit Forms
       showEditClientModal: false,
-      editClientData: { id: "", name: "", description: "" },
+      editClientData: { id: "", ...emptyClientForm() },
 
       showEditServiceModal: false,
       editServiceData: {
@@ -210,6 +254,29 @@ const app = createApp({
       pixSaveSuccess: false,
       pixSaveTimeout: null,
 
+      // Invoice emission
+      showEmissionModal: false,
+      emissionTab: "preview",
+      emissionInvoiceId: null,
+      emissionForm: {
+        number: "",
+        issuedAt: "",
+        dueDate: "",
+        periodLabel: "",
+        payer: {},
+        receiver: {},
+        lines: [],
+        discount: 0,
+        notes: "",
+        instructions: "",
+        pixPayload: "",
+      },
+      emissionPeriodMode: "prev",
+      emissionQrDataUrl: null,
+      isGeneratingPdf: false,
+      emissionToast: null,
+      emissionToastTimeout: null,
+
       // Client-Facing Invoice Breakdown
       showClientInvoiceModal: false,
       clientInvoiceServiceId: null,
@@ -311,6 +378,33 @@ const app = createApp({
       const savedCode = (this.pixInvoice && this.pixInvoice.pixCode) ? this.pixInvoice.pixCode.trim() : '';
       const currentCode = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
       return currentCode !== savedCode;
+    },
+    emissionInvoice() {
+      if (!this.selectedInvoiceService || !this.emissionInvoiceId) return null;
+      return (this.selectedInvoiceService.invoices || []).find((i) => i.id === this.emissionInvoiceId) || null;
+    },
+    emissionSummary() {
+      return emissionTotals(this.emissionForm.lines || [], this.emissionForm.discount);
+    },
+    emissionPixValidation() {
+      return validatePixPayload(this.emissionForm.pixPayload);
+    },
+    emissionBlockers() {
+      if (!this.showEmissionModal) return [];
+      return validateEmission({
+        emission: this.emissionForm,
+        pixValidation: this.emissionPixValidation,
+      });
+    },
+    emissionServiceName() {
+      return this.selectedInvoiceService ? this.selectedInvoiceService.name : "";
+    },
+    emissionPeriodOptions() {
+      return [
+        { value: "prev", label: `${previousMonthLabel()} (padrão)` },
+        { value: "current", label: currentMonthLabel() },
+        { value: "custom", label: "Personalizado" },
+      ];
     },
     getDeleteEntityTypeName() {
       if (this.deleteEntityType === "client") return "Cliente";
@@ -796,11 +890,11 @@ const app = createApp({
       const id = this.generateId();
       this.clients.push({
         id,
+        ...this.newClient,
         name: this.newClient.name,
-        description: this.newClient.description,
         services: [],
       });
-      this.newClient = { name: "", description: "" };
+      this.newClient = emptyClientForm();
       this.showNewClientModal = false;
       this.selectedClientId = id;
       this.refreshIcons();
@@ -1183,9 +1277,20 @@ const app = createApp({
         (c) => c.id === this.editClientData.id,
       );
       if (client) {
-        client.name = this.editClientData.name;
-        client.description = this.editClientData.description;
+        Object.assign(client, {
+          name: this.editClientData.name,
+          description: this.editClientData.description,
+          document: this.editClientData.document,
+          address: this.editClientData.address,
+          district: this.editClientData.district,
+          city: this.editClientData.city,
+          state: this.editClientData.state,
+          zip: this.editClientData.zip,
+          email: this.editClientData.email,
+          phone: this.editClientData.phone,
+        });
       }
+      if (this.showEmissionModal) this.applyPayerFromClient();
       this.showEditClientModal = false;
       this.refreshIcons();
     },
@@ -1746,6 +1851,10 @@ const app = createApp({
       const inv = (this.selectedInvoiceService.invoices || []).find(i => i.id === this.pixInvoiceId);
       if (!inv) return;
       inv.pixCode = this.pixModalForm.code.trim();
+      if (this.showEmissionModal && this.pixInvoiceId === this.emissionInvoiceId) {
+        this.emissionForm.pixPayload = inv.pixCode;
+        this.refreshEmissionQr();
+      }
       this.saveData();
       this.pixSaveSuccess = true;
       if (this.pixSaveTimeout) clearTimeout(this.pixSaveTimeout);
@@ -1756,46 +1865,8 @@ const app = createApp({
     },
     generatePixQrCode() {
       const code = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
-      if (!code) {
-        this.pixModalForm.qrCodeDataUrl = null;
-        return;
-      }
-      const self = this;
-      const setQrUrl = (url) => {
-        self.pixModalForm.qrCodeDataUrl = url;
-        nextTick(() => { self.refreshIcons(); });
-      };
-
-      if (window.QRCode && typeof window.QRCode.toDataURL === 'function') {
-        try {
-          window.QRCode.toDataURL(code, { width: 300, margin: 2 }, function(err, url) {
-            if (!err && url) {
-              setQrUrl(url);
-            } else {
-              window.QRCode.toDataURL(code, { width: 300, margin: 2 })
-                .then(resUrl => setQrUrl(resUrl))
-                .catch(e => console.error('toDataURL promise error:', e));
-            }
-          });
-        } catch (e) {
-          console.error('QRCode.toDataURL failed:', e);
-        }
-      } else if (window.QRCode && typeof window.QRCode === 'function') {
-        try {
-          const tempDiv = document.createElement('div');
-          new window.QRCode(tempDiv, { text: code, width: 300, height: 300 });
-          setTimeout(() => {
-            const img = tempDiv.querySelector('img');
-            const canvas = tempDiv.querySelector('canvas');
-            if (img && img.src) setQrUrl(img.src);
-            else if (canvas) setQrUrl(canvas.toDataURL('image/png'));
-          }, 100);
-        } catch (e) {
-          console.error('new QRCode failed:', e);
-        }
-      } else {
-        setQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(code)}`);
-      }
+      this.pixModalForm.qrCodeDataUrl = code ? buildQrCodeDataUrl(code, 6) : null;
+      nextTick(() => { this.refreshIcons(); });
     },
     copyPixCodeText() {
       const code = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
@@ -1830,6 +1901,278 @@ const app = createApp({
       } catch (err) {
         console.error('Erro ao copiar imagem do QR Code:', err);
         alert('Não foi possível copiar a imagem diretamente. Você pode clicar com o botão direito na imagem do QR Code e selecionar "Copiar Imagem".');
+      }
+    },
+
+    // -- Invoice emission --
+    formatDocument,
+    formatZip,
+    formatDateBR,
+    formatMoneyBR,
+    cityLine,
+
+    openEmissionModal(invoice) {
+      if (!this.selectedInvoiceService || !this.selectedClient) return;
+      const service = this.selectedInvoiceService;
+      this.emissionInvoiceId = invoice.id;
+
+      let form;
+      if (invoice.emission && Array.isArray(invoice.emission.lines)) {
+        form = JSON.parse(JSON.stringify(invoice.emission));
+      } else {
+        form = defaultEmission({
+          invoice,
+          service,
+          client: this.selectedClient,
+          issuer: this.issuer,
+          items: (service.items || []).map((item) => ({
+            id: item.id,
+            name: item.name,
+            type: item.type,
+            value: item.value,
+            subtotal: this.calculateItemSubtotal(service, item),
+          })),
+          number: nextInvoiceNumber(this.clients),
+        });
+      }
+
+      this.emissionForm = {
+        ...form,
+        discount: Number(form.discount || 0),
+        notes: form.notes || "",
+        instructions: form.instructions || "",
+        pixPayload: form.pixPayload || invoice.pixCode || "",
+      };
+      this.emissionPeriodMode = this.resolvePeriodMode(this.emissionForm.periodLabel);
+      this.emissionTab = "preview";
+      this.refreshEmissionQr();
+      this.showEmissionModal = true;
+      nextTick(() => { this.refreshIcons(); });
+    },
+    closeEmissionModal() {
+      this.showEmissionModal = false;
+      this.emissionInvoiceId = null;
+    },
+    resolvePeriodMode(label) {
+      const value = String(label || "").trim();
+      if (value === previousMonthLabel()) return "prev";
+      if (value === currentMonthLabel()) return "current";
+      return "custom";
+    },
+    selectEmissionPeriod(mode) {
+      this.emissionPeriodMode = mode;
+      if (mode === "prev") this.emissionForm.periodLabel = previousMonthLabel();
+      else if (mode === "current") this.emissionForm.periodLabel = currentMonthLabel();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    refreshEmissionQr() {
+      this.emissionQrDataUrl = buildQrCodeDataUrl(this.emissionForm.pixPayload, 10);
+    },
+    applyPayerFromClient() {
+      const client = this.selectedClient;
+      if (!client) return;
+      this.emissionForm.payer = {
+        name: client.name || "",
+        document: client.document || "",
+        address: client.address || "",
+        district: client.district || "",
+        city: client.city || "",
+        state: client.state || "",
+        zip: client.zip || "",
+        email: client.email || "",
+        phone: client.phone || "",
+      };
+    },
+    applyReceiverFromIssuer() {
+      const issuer = this.issuer;
+      this.emissionForm.receiver = {
+        legalName: issuer.legalName || "",
+        document: issuer.document || "",
+        address: issuer.address || "",
+        district: issuer.district || "",
+        city: issuer.city || "",
+        state: issuer.state || "",
+        zip: issuer.zip || "",
+        email: issuer.email || "",
+        phone: issuer.phone || "",
+        site: issuer.site || "",
+        footerNote: issuer.footerNote || "",
+      };
+    },
+    restoreEmissionDefaults() {
+      const invoice = this.emissionInvoice;
+      const service = this.selectedInvoiceService;
+      if (!invoice || !service || !this.selectedClient) return;
+      const defaults = defaultEmission({
+        invoice,
+        service,
+        client: this.selectedClient,
+        issuer: this.issuer,
+        items: (service.items || []).map((item) => ({
+          id: item.id,
+          name: item.name,
+          type: item.type,
+          value: item.value,
+          subtotal: this.calculateItemSubtotal(service, item),
+        })),
+        number: this.emissionForm.number || nextInvoiceNumber(this.clients),
+      });
+      this.emissionForm = {
+        ...defaults,
+        number: this.emissionForm.number || defaults.number,
+        discount: 0,
+        notes: "",
+        pixPayload: invoice.pixCode || "",
+      };
+      this.emissionPeriodMode = this.resolvePeriodMode(this.emissionForm.periodLabel);
+      this.refreshEmissionQr();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    addEmissionLine() {
+      this.emissionForm.lines.push({
+        id: "line-" + Date.now().toString(36),
+        description: "",
+        detail: "",
+        amount: 0,
+      });
+      nextTick(() => { this.refreshIcons(); });
+    },
+    removeEmissionLine(index) {
+      this.emissionForm.lines.splice(index, 1);
+    },
+    blockerActionLabel(action) {
+      if (action === "issuer") return "Configurar emitente";
+      if (action === "client") return "Editar cliente";
+      if (action === "pix") return "Cadastrar Pix";
+      return "Corrigir";
+    },
+    resolveEmissionBlocker(action) {
+      if (action === "client") {
+        this.openEditClientModal();
+        return;
+      }
+      if (action === "pix") {
+        if (this.emissionInvoice) this.openPixModal(this.emissionInvoice);
+        return;
+      }
+      if (action === "issuer") {
+        this.showEmissionModal = false;
+        this.switchView("settings");
+        return;
+      }
+      this.emissionTab = "data";
+    },
+    persistEmission() {
+      const invoice = this.emissionInvoice;
+      if (!invoice) return;
+      invoice.emission = {
+        ...JSON.parse(JSON.stringify(this.emissionForm)),
+        pixPayload: this.emissionPixValidation.payload,
+        total: this.emissionSummary.total,
+        emittedAt: new Date().toISOString(),
+      };
+      this.saveData();
+    },
+    notifyEmission(message) {
+      this.emissionToast = message;
+      if (this.emissionToastTimeout) clearTimeout(this.emissionToastTimeout);
+      this.emissionToastTimeout = setTimeout(() => {
+        this.emissionToast = null;
+      }, 6000);
+    },
+    createDocumentStage() {
+      const source = this.$refs.invoiceDoc;
+      if (!source) return null;
+      const stage = document.createElement("div");
+      stage.id = "pdf-stage";
+      const clone = source.cloneNode(true);
+      stage.appendChild(clone);
+      document.body.appendChild(stage);
+      return { stage, clone };
+    },
+    async emitInvoice(mode) {
+      if (this.emissionBlockers.length > 0) return;
+      this.persistEmission();
+      if (this.emissionTab !== "preview") this.emissionTab = "preview";
+      // The document node must be in the DOM (and visible) before cloning.
+      await nextTick();
+      const staged = this.createDocumentStage();
+      if (!staged) return;
+      const number = this.emissionForm.number;
+
+      if (mode === "print") {
+        this.showEmissionModal = false;
+        const previousTitle = document.title;
+        document.title = invoiceFileName(this.emissionForm).replace(/\.pdf$/i, "");
+        const cleanup = () => {
+          document.title = previousTitle;
+          window.removeEventListener("afterprint", cleanup);
+          if (staged.stage.isConnected) staged.stage.remove();
+        };
+        window.addEventListener("afterprint", cleanup);
+        setTimeout(() => {
+          window.print();
+          setTimeout(cleanup, 1000);
+        }, 80);
+        this.notifyEmission(`Fatura ${number} pronta para impressão.`);
+        return;
+      }
+
+      const hasPdfLibs =
+        typeof window.html2canvas === "function" &&
+        window.jspdf &&
+        typeof window.jspdf.jsPDF === "function";
+      if (!hasPdfLibs) {
+        staged.stage.remove();
+        this.notifyEmission(
+          'O gerador de PDF não carregou. Use "Imprimir" e escolha "Salvar como PDF".',
+        );
+        return;
+      }
+
+      this.isGeneratingPdf = true;
+      try {
+        const canvas = await window.html2canvas(staged.clone, {
+          scale: 3,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+        });
+        // html2canvas leaves sub-pixel seams with alpha < 1 along element edges;
+        // JPEG has no alpha and would composite them over black, printing gray
+        // hairlines that do not exist in the document. Flatten over white first.
+        const flat = document.createElement("canvas");
+        flat.width = canvas.width;
+        flat.height = canvas.height;
+        const flatCtx = flat.getContext("2d");
+        flatCtx.fillStyle = "#ffffff";
+        flatCtx.fillRect(0, 0, flat.width, flat.height);
+        flatCtx.drawImage(canvas, 0, 0);
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+        const imageWidth = 210;
+        const imageHeight = (canvas.height * imageWidth) / canvas.width;
+        const image = flat.toDataURL("image/jpeg", 0.98);
+
+        // Draws the same image shifted up on each page, so content taller than
+        // one A4 sheet is sliced instead of squeezed.
+        for (let offset = 0, page = 0; offset < imageHeight; offset += 297, page++) {
+          if (page > 0) pdf.addPage();
+          pdf.addImage(image, "JPEG", 0, -offset, imageWidth, imageHeight);
+        }
+
+        pdf.save(invoiceFileName(this.emissionForm));
+        this.showEmissionModal = false;
+        this.notifyEmission(`Fatura ${number} emitida em PDF.`);
+      } catch (error) {
+        console.error("Falha ao gerar o PDF da fatura:", error);
+        this.notifyEmission(
+          'Não foi possível gerar o PDF. Use "Imprimir" e escolha "Salvar como PDF".',
+        );
+      } finally {
+        this.isGeneratingPdf = false;
+        staged.stage.remove();
       }
     },
 
@@ -1925,6 +2268,7 @@ const app = createApp({
       this.syncTimeout = setTimeout(async () => {
         const data = {
           globalParams: this.globalParams,
+          issuer: this.issuer,
           clients: this.clients,
           expensesHistory: this.expensesHistory,
         };
@@ -1955,6 +2299,12 @@ const app = createApp({
             this.globalParams = {
               ...this.globalParams,
               ...parsed.globalParams,
+            };
+          if (parsed.issuer)
+            this.issuer = {
+              ...this.issuer,
+              ...parsed.issuer,
+              bank: { ...this.issuer.bank, ...(parsed.issuer.bank || {}) },
             };
           if (parsed.clients) {
             // MIGRATION: Fix margins for pre-existing services
@@ -2258,6 +2608,24 @@ const app = createApp({
       handler() {
         this.saveData();
       },
+    },
+    issuer: {
+      deep: true,
+      handler() {
+        this.saveData();
+      },
+    },
+    "emissionForm.pixPayload"() {
+      this.refreshEmissionQr();
+    },
+    showEmissionModal(val) {
+      if (val) this.refreshIcons();
+    },
+    emissionToast(val) {
+      if (val) nextTick(() => { this.refreshIcons(); });
+    },
+    isGeneratingPdf() {
+      nextTick(() => { this.refreshIcons(); });
     },
     clients: {
       deep: true,

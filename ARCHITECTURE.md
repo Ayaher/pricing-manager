@@ -29,6 +29,8 @@ This document provides a comprehensive technical overview of the BBEX Módulo Fi
 | **Backend & Database** | Firebase SDK v10 | `www.gstatic.com/firebasejs/10.9.0/` | Authentication & Firestore NoSQL document database |
 | **Icons** | Lucide Icons | `unpkg.com/lucide@latest` | Iconography (rendered via DOM scanning) |
 | **Charts** | Chart.js | `cdn.jsdelivr.net/npm/chart.js` | Interactive financial trend charts |
+| **QR Code** | qrcode-generator | Self-hosted `js/vendor/qrcode-generator.js` (MIT) | Pix QR rendering (SVG/PNG) — no CDN dependency |
+| **PDF export** | html2canvas + jsPDF | `cdn.jsdelivr.net/npm/html2canvas@1.4.1`, `cdn.jsdelivr.net/npm/jspdf@2.5.2` | Rasterize the A4 invoice document and save it as `.pdf` |
 | **Typography** | Inter Font | `fonts.googleapis.com` | Modern, clean UI typography |
 
 ---
@@ -39,10 +41,15 @@ This document provides a comprehensive technical overview of the BBEX Módulo Fi
 markup-por-dentro/
 ├── index.html              # HTML shell + Vue in-DOM template (all views and modals)
 ├── css/
-│   └── styles.css          # Custom CSS (scrollbars, transitions) + responsive helpers
+│   ├── styles.css          # Custom CSS (scrollbars, transitions) + responsive helpers
+│   └── invoice.css         # A4 invoice document + print rules (see §8.7)
 ├── js/
 │   ├── theme-init.js       # Head bootstrap: applies the saved/OS theme + privacy classes before paint
 │   ├── tailwind.config.js  # Tailwind Play CDN config: brand palette + design tokens (see §7.4)
+│   ├── invoice.js          # Pure invoice helpers: defaults, rateio, numbering, validation, formatting
+│   ├── pix.js              # Pix payload normalization/validation (CRC16) + QR generation
+│   ├── vendor/
+│   │   └── qrcode-generator.js  # Vendored MIT QR encoder (exposes global `qrcode`)
 │   └── app.js              # Vue app (data, computed, watch, methods) + Firebase integration
 ├── images/                 # Branding (see below)
 │   ├── bbex-logo-light.png # Cropped logo for light backgrounds (navy)
@@ -104,6 +111,7 @@ interface UserDocument {
     profitMargin: number;   // Default profit margin (%)
     taxMargin: number;      // Default tax margin (%)
   };
+  issuer: Issuer;           // Invoice receiver (BBEX) — see §5.5
   clients: Client[];
   expensesHistory: ExpenseClosing[];
 }
@@ -115,6 +123,15 @@ interface Client {
   id: string;              // Random base36 string
   name: string;
   description: string;
+  // Billing (payer) data — optional in the CRUD, required to issue an invoice
+  document?: string;       // CNPJ (14 digits) or CPF (11 digits)
+  address?: string;        // Street, number, complement
+  district?: string;
+  city?: string;
+  state?: string;          // UF
+  zip?: string;            // CEP (8 digits)
+  email?: string;
+  phone?: string;
   services: Service[];
 }
 
@@ -176,6 +193,8 @@ interface Invoice {
     receiptMimeType?: string;
     // Note: base64 file data is stored in Firestore subcollection `users/{uid}/receipts/{invoiceId}`
   };
+  pixCode?: string;          // Pix "copia e cola" (BR Code payload) chosen for this invoice
+  emission?: InvoiceEmission; // Snapshot of the issued document (see §5.5)
 }
 ```
 
@@ -195,6 +214,45 @@ interface ExpenseClosing {
   timestamp: number;
 }
 ```
+
+### 5.5 Invoice Issuer & Emission Snapshot
+```ts
+interface Issuer {              // Receiver data, edited in Configurações
+  legalName: string;
+  document: string;             // CNPJ
+  address: string;
+  district: string;
+  city: string;
+  state: string;                // UF
+  zip: string;                  // CEP
+  email: string;                // Required: contact shown in the header/footer
+  phone: string;
+  site: string;
+  footerNote: string;           // e.g. "SAC: contato@bbex.com.br"
+  bank: { name: string; agency: string; account: string };  // Optional footer data
+}
+
+interface InvoiceEmission {     // Stored in Invoice.emission after issuing
+  number: string;               // 'YYYY-NNNN', auto-generated but editable
+  issuedAt: string;             // 'YYYY-MM-DD'
+  dueDate: string;              // 'YYYY-MM-DD'
+  periodLabel: string;          // 'Novembro 2026' (default: previous month)
+  serviceName: string;
+  payer: { name, document, address, district, city, state, zip, email, phone };
+  receiver: { legalName, document, address, district, city, state, zip, email, phone, site, footerNote };
+  lines: { id: string; description: string; detail: string; amount: number }[];
+  discount: number;
+  notes: string;                // Free text above the footer
+  instructions: string;         // Late fee / interest text
+  pixPayload: string;           // Pix code used in this document (came from Invoice.pixCode)
+  total: number;                // Subtotal - discount, frozen at emission time
+  emittedAt: string;            // ISO timestamp
+}
+```
+
+`issuer` is a **root-level** field of `users/{userUid}` (it is written by `saveData()` together with
+`globalParams`, `clients` and `expensesHistory`). Invoices issued before this feature simply have no
+`emission` — the modal rebuilds every field from the invoice/service/client each time it opens.
 
 ---
 
@@ -347,10 +405,64 @@ All modals follow the header used by “Detalhamento da Fatura”:
 1. `p-5 sm:p-6` header with a **colored 10×10 icon badge**, title (`text-lg`, `leading-tight`) and a one-line **subtitle** (`text-xs`, `text-slate-500`).
 2. Close button at the top-right with `aria-label="Fechar"` (`<i data-lucide="x">`). There is **no “Fechar” action in the footer**.
 3. Footers use `flex justify-end gap-3` — actions are always right-aligned. Forms keep `Cancelar` + primary action; destructive actions use the red variant.
-4. Icon/color map: clients `user-plus`/`user` (blue), services `briefcase` (brand), items `package` (blue), adjustments `target` (amber), deletion `alert-triangle` (red), expenses/payment `receipt` (brand/emerald), billing `settings-2` (brand), invoice `file-text` (brand), Pix `qr-code` (purple), breakdown `table` (emerald).
+4. Icon/color map: clients `user-plus`/`user` (blue), services `briefcase` (brand), items `package` (blue), adjustments `target` (amber), deletion `alert-triangle` (red), expenses/payment `receipt` (brand/emerald), billing `settings-2` (brand), invoice `file-text` (brand), invoice emission `receipt-text` (brand), Pix `qr-code` (purple), breakdown `table` (emerald).
 5. Dynamic titles are allowed (e.g. delete/expense); always add a short subtitle instead of repeating the body warning.
 6. **Primary buttons** always use `text-white` on `bg-brand-500/600` — never `text-slate-900` (that pairing came from the old teal accent and becomes unreadable on the navy).
 7. **Checkboxes** are a `peer` input + a sibling `div` for the box + a sibling `<i data-lucide="check">` revealed with `peer-checked:opacity-100`. The icon must be a **sibling** of the input: `peer-checked:` only matches following siblings, so nesting it inside the box keeps it permanently hidden.
+
+---
+
+### 8.7 Invoice emission (PDF)
+The flow lives in the **invoices view** of a service: the `receipt-text` action of each row calls
+`openEmissionModal(invoice)`.
+
+1. **Defaults** come from `js/invoice.js → defaultEmission()`: payer from the client, receiver from
+   `issuer`, due date from the invoice, **reference month = the month before the current one**
+   (`previousMonthLabel()` — the Dados tab offers previous/current/custom in a select), lines from
+   `buildRateioLines()` (the service items are
+   proportionally distributed over `invoice.baseAmount` with the largest-remainder method, plus a line
+   for `carryOver` when it exists), instructions from the billing rules, and `number` from
+   `nextInvoiceNumber()` (`YYYY-NNNN`, max of the current year + 1).
+2. **Modal** (`Emitir Fatura`, `z-40`) has two tabs: `Prévia` (the real A4 document) and `Dados`
+   (every field editable — texts, amounts, discount, notes). Client/settings modals are `z-50`, so they
+   open **above** it; that is how the blocker shortcuts work.
+3. **Blocking validation** — `validateEmission()` returns `[{ code, message, action }]`; while the list
+   is not empty a red banner lists each pendency and `Imprimir`/`Baixar PDF` stay disabled.
+   `action` → `issuer` (go to Configurações), `client` (open the client modal), `pix` (open the Pix
+   modal), `form` (switch to the Dados tab).
+4. **Pix** — the QR and the "copia e cola" come from `Invoice.pixCode` (the payload issued by the bank,
+   stored by the Pix modal). It is validated with `validatePixPayload()` (EMV prefix + CRC16); an
+   invalid/absent code blocks the emission. There is no Pix key in the issuer.
+5. **Persist then export** — `persistEmission()` freezes the snapshot into `invoice.emission`
+   (`saveData()`, so it respects `isDataReady`); only after that the document is rendered.
+6. **Export** — `emitInvoice(mode)` clones `$refs.invoiceDoc` into a `#pdf-stage` appended to `<body>`:
+   - `pdf`: `html2canvas` (scale 3) → flattened over white → `jsPDF` A4 (image drawn shifted up per
+     page so content taller than one sheet is sliced), saved as
+     `<cliente>-fatura-<mes-referencia>.pdf` (slugified, e.g. `testes-fatura-novembro-2026.pdf`).
+     **Always flatten the canvas over an opaque white canvas before `toDataURL('image/jpeg')`**:
+     html2canvas leaves sub-pixel seams with alpha < 1 along element edges, and a JPEG (no alpha)
+     composites them over black, printing gray hairline columns that do not exist in the preview.
+   - `print`: `window.print()` with `document.title` temporarily set to the file name; the stage is
+     removed on `afterprint`.
+   Do **not** re-enable `html2pdf.js`: it moves the source into its own `left:-10000px` container and
+   html2canvas then crops the page with a horizontal offset (the document comes out cut on the left).
+7. **Print/PDF pitfalls** (see `css/invoice.css`):
+   - `#pdf-stage` must stay anchored at `left:0; top:0` (`z-index:-1`) — html2canvas crops from the
+     document origin.
+   - In `@media print` only `#pdf-stage` is made visible (`body * { visibility:hidden }` scope), so a
+     document still mounted inside the modal can never be printed twice.
+   - `.invoice-doc` uses `min-height: 288mm` (not 297mm) so the rasterized page does not spill a blank
+     second sheet.
+   - The document is always **light** (independent of the app theme) and uses only hex/rgb colors,
+     because html2canvas does not handle every modern color function.
+   - Monetary values inside the document are **never** masked by the privacy mode: the PDF is the
+     document delivered to the client.
+   - The service breakdown uses **thin horizontal dividers only** (no vertical lines, no header
+     fill). Totals live in the table `<tfoot>` so the amounts share the exact same column as the item
+     values; `Subtotal`/`Desconto` only appear when there is a discount, otherwise just `Total`.
+   - Never leave an element inside `.invoice-doc` with a non-transparent `border-color` and a zero
+     `border-width`: the document resets them (`.invoice-doc, .invoice-doc * { border-color:
+     transparent }`) and re-declares the borders it wants after that rule.
 
 ---
 
@@ -382,4 +494,5 @@ All modals follow the header used by “Detalhamento da Fatura”:
 * [ ] Nothing writes to Firestore before `isDataReady`; hydration never triggers `saveData()`.
 * [ ] New modals follow §8.6 (icon + title + subtitle + X, right-aligned footer, no footer “Fechar”).
 * [ ] Accordion toggles use the `chevron-down`/`chevron-right` pair wrapped in `v-show` spans.
+* [ ] Invoice emission keeps `#pdf-stage` at the document origin and hides everything else in `@media print` (§8.7).
 * [ ] No horizontal page scroll at 390px and 360px widths.

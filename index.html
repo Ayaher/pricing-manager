@@ -33,10 +33,15 @@
     <!-- Lucide Icons (Browser Script) -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <!-- QRCode JS Library -->
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <!-- QRCode Library (self-hosted, MIT) -->
+    <script src="js/vendor/qrcode-generator.js"></script>
+
+    <!-- PDF export of the invoice document (raster + jsPDF) -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/invoice.css" />
   </head>
 
   <body
@@ -1595,6 +1600,157 @@
 
             <div class="flex-1 overflow-y-auto scrollbar-hide w-full">
               <div class="view-pad p-8 max-w-3xl mx-auto w-full">
+                <!-- Issuer (invoice receiver) -->
+                <div
+                  class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden mb-8"
+                >
+                  <div
+                    class="px-6 py-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20"
+                  >
+                    <h3
+                      class="font-semibold text-lg text-slate-900 dark:text-white flex items-center gap-2"
+                    >
+                      <i data-lucide="building-2" class="w-5 h-5 text-brand-500"></i>
+                      Dados do Emitente (BBEX)
+                    </h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                      Aparecem no cabeçalho e no rodapé das faturas emitidas.
+                      Campos obrigatórios para emitir: razão social, CNPJ,
+                      endereço, cidade, UF, CEP e e-mail de contato.
+                    </p>
+                  </div>
+
+                  <div class="p-6 md:p-8 grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div class="sm:col-span-2">
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Razão Social</label>
+                      <input
+                        type="text"
+                        v-model="issuer.legalName"
+                        placeholder="BBEX Soluções e Consultoria Digital"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">CNPJ</label>
+                      <input
+                        type="text"
+                        v-model="issuer.document"
+                        @blur="issuer.document = formatDocument(issuer.document)"
+                        placeholder="00.000.000/0000-00"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">E-mail de contato</label>
+                      <input
+                        type="email"
+                        v-model="issuer.email"
+                        placeholder="contato@bbex.com.br"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Endereço</label>
+                      <input
+                        type="text"
+                        v-model="issuer.address"
+                        placeholder="Rua, número e complemento"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Bairro</label>
+                      <input
+                        type="text"
+                        v-model="issuer.district"
+                        placeholder="Pinheiros"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">CEP</label>
+                      <input
+                        type="text"
+                        v-model="issuer.zip"
+                        @blur="issuer.zip = formatZip(issuer.zip)"
+                        placeholder="00000-000"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Cidade</label>
+                      <input
+                        type="text"
+                        v-model="issuer.city"
+                        placeholder="São Paulo"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">UF</label>
+                      <input
+                        type="text"
+                        v-model="issuer.state"
+                        maxlength="2"
+                        placeholder="SP"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Telefone</label>
+                      <input
+                        type="text"
+                        v-model="issuer.phone"
+                        placeholder="(11) 00000-0000"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Site</label>
+                      <input
+                        type="text"
+                        v-model="issuer.site"
+                        placeholder="bbex.com.br"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Rodapé / SAC</label>
+                      <input
+                        type="text"
+                        v-model="issuer.footerNote"
+                        placeholder="SAC: contato@bbex.com.br"
+                        class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+
+                    <div class="sm:col-span-2 pt-5 border-t border-slate-200 dark:border-slate-800">
+                      <button
+                        type="button"
+                        @click="showIssuerBank = !showIssuerBank"
+                        class="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
+                      >
+                        <i data-lucide="chevron-down" class="w-4 h-4 transition-transform" :class="showIssuerBank ? 'rotate-180' : ''"></i>
+                        Dados bancários (opcional)
+                      </button>
+                      <div v-show="showIssuerBank" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-400 mb-1.5">Banco</label>
+                          <input type="text" v-model="issuer.bank.name" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-400 mb-1.5">Agência</label>
+                          <input type="text" v-model="issuer.bank.agency" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-400 mb-1.5">Conta</label>
+                          <input type="text" v-model="issuer.bank.account" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <div
                   class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden mb-8"
                 >
@@ -2213,6 +2369,7 @@
                             {{ formatPeriod(inv.period) }}
                             <span v-if="inv.fechamentoId" class="ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20 font-semibold uppercase tracking-wide align-middle">Contabilizada</span>
                             <span v-else-if="inv.ignoredInClosing" class="ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full bg-slate-400/10 text-slate-500 dark:text-slate-500 border border-slate-400/20 font-semibold uppercase tracking-wide align-middle">Ignorada</span>
+                            <span v-if="inv.emission" class="ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full bg-brand-500/10 text-brand-700 dark:text-brand-300 border border-brand-500/25 font-semibold uppercase tracking-wide align-middle" :title="'Emitida em ' + formatDate(inv.emission.issuedAt || '')">Nº {{ inv.emission.number }}</span>
                           </td>
                           <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ formatDate(inv.issueDate) }}</td>
                           <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ formatDate(inv.dueDate) }}</td>
@@ -2252,6 +2409,12 @@
                                 :class="inv.pixCode ? 'text-purple-600 dark:text-purple-400 hover:text-purple-500 font-semibold' : 'text-slate-400 hover:text-purple-500'"
                                 :title="inv.pixCode ? 'Código Pix Cadastrado (Clique para ver/editar/gerar QR Code)' : 'Adicionar Código Pix Copia e Cola'"
                               ><i data-lucide="qr-code" class="w-3.5 h-3.5"></i></button>
+                              <button
+                                @click="openEmissionModal(inv)"
+                                class="p-1.5 transition-colors rounded"
+                                :class="inv.emission ? 'text-brand-600 dark:text-brand-400 hover:text-brand-500' : 'text-slate-400 hover:text-brand-500'"
+                                :title="inv.emission ? 'Fatura ' + inv.emission.number + ' emitida (rever ou reemitir)' : 'Emitir fatura em PDF'"
+                              ><i data-lucide="receipt-text" class="w-3.5 h-3.5"></i></button>
                               <button
                                 @click="openEditInvoiceModal(inv)"
                                 class="p-1.5 text-slate-400 hover:text-brand-500 transition-colors rounded"
@@ -2307,6 +2470,521 @@
           </main>
         </div>
 
+        <!-- Modal: Emitir Fatura -->
+        <transition name="fade">
+          <div
+            v-if="showEmissionModal"
+            class="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-6 modal-root"
+          >
+            <div
+              class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
+              @click="closeEmissionModal"
+            ></div>
+            <div
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-5xl rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel max-h-[94vh] flex flex-col"
+            >
+              <div class="p-4 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="receipt-text" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Emitir Fatura
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      {{ selectedClient?.name }} · {{ emissionServiceName }} · Nº {{ emissionForm.number || '—' }}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="closeEmissionModal"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <!-- Impedimentos -->
+              <div v-if="emissionBlockers.length" class="px-4 sm:px-6 pt-4">
+                <div class="rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+                  <div class="flex items-start gap-3">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-red-500 mt-0.5 shrink-0"></i>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm font-semibold text-red-700 dark:text-red-300">
+                        Emissão bloqueada — complete as informações abaixo
+                      </p>
+                      <ul class="mt-2 space-y-1.5">
+                        <li
+                          v-for="blocker in emissionBlockers"
+                          :key="blocker.code"
+                          class="text-xs text-red-700/90 dark:text-red-300/90 flex items-start gap-2"
+                        >
+                          <span class="flex-1">{{ blocker.message }}</span>
+                          <button
+                            @click="resolveEmissionBlocker(blocker.action)"
+                            class="underline font-semibold hover:no-underline whitespace-nowrap"
+                          >{{ blockerActionLabel(blocker.action) }}</button>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tabs -->
+              <div class="px-4 sm:px-6 pt-4 flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800">
+                <button
+                  @click="emissionTab = 'preview'"
+                  class="px-3 sm:px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 transition-colors"
+                  :class="emissionTab === 'preview' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
+                >Prévia</button>
+                <button
+                  @click="emissionTab = 'data'"
+                  class="px-3 sm:px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 transition-colors"
+                  :class="emissionTab === 'data' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
+                >Dados</button>
+              </div>
+
+              <div class="flex-1 overflow-y-auto p-4 sm:p-6">
+                <!-- Preview -->
+                <div v-show="emissionTab === 'preview'" class="flex justify-center">
+                  <div class="doc-preview">
+                    <div class="invoice-doc" ref="invoiceDoc">
+                      <header class="doc-head">
+                        <div class="doc-head-top">
+                          <img src="images/bbex-logo-dark.png" alt="BBEX" class="doc-logo" />
+                          <div class="doc-head-id">
+                            <span class="doc-kicker">Fatura de Cobrança</span>
+                            <span class="doc-number">Nº {{ emissionForm.number || '—' }}</span>
+                          </div>
+                        </div>
+                        <div class="doc-head-highlight">
+                          <div class="doc-highlight doc-highlight--total">
+                            <span>Total a pagar</span>
+                            <strong>{{ formatMoneyBR(emissionSummary.total) }}</strong>
+                          </div>
+                          <div class="doc-highlight">
+                            <span>Vencimento</span>
+                            <strong>{{ formatDateBR(emissionForm.dueDate) }}</strong>
+                          </div>
+                        </div>
+                      </header>
+
+                      <section class="doc-parties">
+                        <div class="doc-card">
+                          <p class="doc-card-label">Recebedor</p>
+                          <p class="doc-card-name">{{ emissionForm.receiver.legalName || '—' }}</p>
+                          <p class="doc-card-line doc-card-line--mono">
+                            CNPJ {{ formatDocument(emissionForm.receiver.document) || '—' }}
+                          </p>
+                          <p class="doc-card-line">
+                            {{ emissionForm.receiver.address || '—' }}
+                            <span v-if="emissionForm.receiver.district">· {{ emissionForm.receiver.district }}</span>
+                          </p>
+                          <p class="doc-card-line">{{ cityLine(emissionForm.receiver) || '—' }}</p>
+                          <p class="doc-card-line" v-if="emissionForm.receiver.email || emissionForm.receiver.phone">
+                            <span v-if="emissionForm.receiver.email">{{ emissionForm.receiver.email }}</span>
+                            <span v-if="emissionForm.receiver.phone"> · {{ emissionForm.receiver.phone }}</span>
+                          </p>
+                        </div>
+                        <div class="doc-card">
+                          <p class="doc-card-label">Pagador</p>
+                          <p class="doc-card-name">{{ emissionForm.payer.name || '—' }}</p>
+                          <p class="doc-card-line doc-card-line--mono">
+                            CNPJ {{ formatDocument(emissionForm.payer.document) || '—' }}
+                          </p>
+                          <p class="doc-card-line">
+                            {{ emissionForm.payer.address || '—' }}
+                            <span v-if="emissionForm.payer.district">· {{ emissionForm.payer.district }}</span>
+                          </p>
+                          <p class="doc-card-line">{{ cityLine(emissionForm.payer) || '—' }}</p>
+                          <p class="doc-card-line" v-if="emissionForm.payer.email || emissionForm.payer.phone">
+                            <span v-if="emissionForm.payer.email">{{ emissionForm.payer.email }}</span>
+                            <span v-if="emissionForm.payer.phone"> · {{ emissionForm.payer.phone }}</span>
+                          </p>
+                        </div>
+                      </section>
+
+                      <section class="doc-meta">
+                        <div class="doc-meta-item">
+                          <span>Mês referente</span>
+                          <strong>{{ emissionForm.periodLabel || '—' }}</strong>
+                        </div>
+                        <div class="doc-meta-item">
+                          <span>Emissão</span>
+                          <strong>{{ formatDateBR(emissionForm.issuedAt) }}</strong>
+                        </div>
+                        <div class="doc-meta-item">
+                          <span>Serviço</span>
+                          <strong>{{ emissionServiceName || '—' }}</strong>
+                        </div>
+                      </section>
+
+                      <section class="doc-lines">
+                        <p class="doc-section-title">Discriminação dos Serviços Prestados</p>
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Descrição</th>
+                              <th>Valor</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr v-for="line in emissionForm.lines" :key="line.id">
+                              <td>
+                                <span class="doc-line-desc">{{ line.description || '—' }}</span>
+                                <span class="doc-line-detail" v-if="line.detail">{{ line.detail }}</span>
+                              </td>
+                              <td class="doc-amount">{{ formatMoneyBR(line.amount) }}</td>
+                            </tr>
+                            <tr v-if="!emissionForm.lines.length">
+                              <td colspan="2" class="doc-line-detail">Nenhuma linha adicionada.</td>
+                            </tr>
+                          </tbody>
+                          <tfoot>
+                            <tr v-if="emissionSummary.discount > 0">
+                              <td>Subtotal</td>
+                              <td>{{ formatMoneyBR(emissionSummary.subtotal) }}</td>
+                            </tr>
+                            <tr v-if="emissionSummary.discount > 0">
+                              <td>Desconto</td>
+                              <td>- {{ formatMoneyBR(emissionSummary.discount) }}</td>
+                            </tr>
+                            <tr class="doc-total-row">
+                              <td>Total</td>
+                              <td class="doc-amount">{{ formatMoneyBR(emissionSummary.total) }}</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </section>
+
+                      <section class="doc-pay">
+                        <div class="doc-qr">
+                          <img v-if="emissionQrDataUrl" :src="emissionQrDataUrl" alt="QR Code Pix" />
+                          <span>Pague com Pix</span>
+                        </div>
+                        <div class="doc-pay-body">
+                          <p class="doc-pix-label">Pix copia e cola</p>
+                          <p class="doc-pix-code">{{ emissionForm.pixPayload || 'Código Pix não cadastrado nesta fatura.' }}</p>
+                          <p class="doc-instructions" v-if="emissionForm.instructions">{{ emissionForm.instructions }}</p>
+                        </div>
+                      </section>
+
+                      <section class="doc-notes" v-if="emissionForm.notes">{{ emissionForm.notes }}</section>
+
+                      <footer class="doc-foot">
+                        <div>
+                          <strong>{{ emissionForm.receiver.legalName || 'BBEX' }}</strong><br />
+                          <span v-if="emissionForm.receiver.footerNote">{{ emissionForm.receiver.footerNote }}</span>
+                          <span v-else-if="emissionForm.receiver.email">{{ emissionForm.receiver.email }}</span>
+                          <span v-if="emissionForm.receiver.site"> · {{ emissionForm.receiver.site }}</span>
+                        </div>
+                        <div style="text-align: right">
+                          Documento gerado eletronicamente.<br />
+                          Fatura Nº {{ emissionForm.number || '—' }}
+                        </div>
+                      </footer>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Dados -->
+                <div v-show="emissionTab === 'data'" class="space-y-6">
+                  <section>
+                    <h4 class="text-sm font-semibold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                      <i data-lucide="hash" class="w-4 h-4 text-brand-500"></i> Identificação
+                    </h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Número</label>
+                        <input type="text" v-model="emissionForm.number"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Emissão</label>
+                        <input type="date" v-model="emissionForm.issuedAt"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Vencimento</label>
+                        <input type="date" v-model="emissionForm.dueDate"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Mês referente</label>
+                        <select v-model="emissionPeriodMode" @change="selectEmissionPeriod(emissionPeriodMode)"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                          <option v-for="option in emissionPeriodOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </select>
+                        <input v-if="emissionPeriodMode === 'custom'" type="text" v-model="emissionForm.periodLabel" placeholder="Ex.: Novembro de 2026 (retroativo)"
+                          class="mt-2 w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="pt-5 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                      <h4 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="user-round" class="w-4 h-4 text-brand-500"></i> Pagador
+                      </h4>
+                      <button @click="applyPayerFromClient"
+                        class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1">
+                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Usar dados do cadastro
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Nome / Razão social</label>
+                        <input type="text" v-model="emissionForm.payer.name"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CNPJ / CPF</label>
+                        <input type="text" v-model="emissionForm.payer.document" @blur="emissionForm.payer.document = formatDocument(emissionForm.payer.document)"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Endereço</label>
+                        <input type="text" v-model="emissionForm.payer.address"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Bairro</label>
+                        <input type="text" v-model="emissionForm.payer.district"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div class="grid grid-cols-3 gap-3">
+                        <div class="col-span-2">
+                          <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Cidade</label>
+                          <input type="text" v-model="emissionForm.payer.city"
+                            class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">UF</label>
+                          <input type="text" v-model="emissionForm.payer.state" maxlength="2"
+                            class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CEP</label>
+                        <input type="text" v-model="emissionForm.payer.zip" @blur="emissionForm.payer.zip = formatZip(emissionForm.payer.zip)"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">E-mail</label>
+                        <input type="email" v-model="emissionForm.payer.email"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="pt-5 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                      <h4 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="building-2" class="w-4 h-4 text-brand-500"></i> Recebedor
+                      </h4>
+                      <button @click="applyReceiverFromIssuer"
+                        class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1">
+                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Usar dados de Configurações
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Razão social</label>
+                        <input type="text" v-model="emissionForm.receiver.legalName"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CNPJ</label>
+                        <input type="text" v-model="emissionForm.receiver.document" @blur="emissionForm.receiver.document = formatDocument(emissionForm.receiver.document)"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Endereço</label>
+                        <input type="text" v-model="emissionForm.receiver.address"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Bairro</label>
+                        <input type="text" v-model="emissionForm.receiver.district"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div class="grid grid-cols-3 gap-3">
+                        <div class="col-span-2">
+                          <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Cidade</label>
+                          <input type="text" v-model="emissionForm.receiver.city"
+                            class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">UF</label>
+                          <input type="text" v-model="emissionForm.receiver.state" maxlength="2"
+                            class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CEP</label>
+                        <input type="text" v-model="emissionForm.receiver.zip" @blur="emissionForm.receiver.zip = formatZip(emissionForm.receiver.zip)"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">E-mail de contato</label>
+                        <input type="email" v-model="emissionForm.receiver.email"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Rodapé / SAC</label>
+                        <input type="text" v-model="emissionForm.receiver.footerNote"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Site</label>
+                        <input type="text" v-model="emissionForm.receiver.site"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="pt-5 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                      <h4 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="list" class="w-4 h-4 text-brand-500"></i> Discriminação dos serviços
+                      </h4>
+                      <button @click="addEmissionLine"
+                        class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1">
+                        <i data-lucide="plus" class="w-3 h-3"></i> Adicionar linha
+                      </button>
+                    </div>
+                    <div class="space-y-2">
+                      <div v-for="(line, index) in emissionForm.lines" :key="line.id" class="grid grid-cols-12 gap-2 items-start">
+                        <div class="col-span-12 sm:col-span-6">
+                          <input type="text" v-model="line.description" placeholder="Descrição"
+                            class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div class="col-span-6 sm:col-span-3">
+                          <input type="text" v-model="line.detail" placeholder="Detalhe (opcional)"
+                            class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div class="col-span-4 sm:col-span-2">
+                          <input type="number" step="0.01" v-model.number="line.amount"
+                            class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-right text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div class="col-span-2 sm:col-span-1 flex justify-end">
+                          <button @click="removeEmissionLine(index)"
+                            class="p-2 text-slate-400 hover:text-red-500 transition-colors rounded">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex justify-end mt-3">
+                      <div class="text-right">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Total das linhas</p>
+                        <p class="text-lg font-bold text-slate-900 dark:text-white">{{ formatMoneyBR(emissionSummary.total) }}</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="pt-5 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                      <h4 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="qr-code" class="w-4 h-4 text-brand-500"></i> Pagamento e Pix
+                      </h4>
+                      <span
+                        class="text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider font-bold whitespace-nowrap border"
+                        :class="emissionPixValidation.ok ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'"
+                      >{{ emissionPixValidation.ok ? 'Pix válido' : 'Pix pendente' }}</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Desconto (R$)</label>
+                        <input type="number" step="0.01" v-model.number="emissionForm.discount"
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Instruções de pagamento</label>
+                        <textarea v-model="emissionForm.instructions" rows="2"
+                          placeholder="Multa e juros após o vencimento..."
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+                      </div>
+                      <div class="sm:col-span-2">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                          <label class="block text-xs font-medium text-slate-700 dark:text-slate-400">Pix copia e cola</label>
+                          <button
+                            v-if="emissionInvoice"
+                            @click="openPixModal(emissionInvoice)"
+                            class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                          >Editar código Pix</button>
+                        </div>
+                        <textarea v-model="emissionForm.pixPayload" rows="3"
+                          placeholder="00020126..."
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{{ emissionPixValidation.ok ? 'Código validado (CRC conferido).' : emissionPixValidation.reason }}</p>
+                      </div>
+                      <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Observações</label>
+                        <textarea v-model="emissionForm.notes" rows="2"
+                          placeholder="Texto livre que aparece antes do rodapé..."
+                          class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+
+              <div class="p-4 sm:p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Total da fatura</p>
+                  <p class="text-lg font-bold text-slate-900 dark:text-white">{{ formatMoneyBR(emissionSummary.total) }}</p>
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    @click="restoreEmissionDefaults"
+                    class="px-3 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5"
+                  >
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Restaurar padrão</span>
+                  </button>
+                  <button
+                    @click="closeEmissionModal"
+                    class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+                  >Cancelar</button>
+                  <button
+                    @click="emitInvoice('print')"
+                    :disabled="emissionBlockers.length > 0"
+                    class="px-4 py-2 rounded-lg text-sm font-medium text-slate-900 dark:text-white bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
+                  >
+                    <i data-lucide="printer" class="w-4 h-4"></i> Imprimir
+                  </button>
+                  <button
+                    @click="emitInvoice('pdf')"
+                    :disabled="emissionBlockers.length > 0 || isGeneratingPdf"
+                    class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow flex items-center gap-1.5"
+                  >
+                    <i :data-lucide="isGeneratingPdf ? 'loader-2' : 'download'" class="w-4 h-4"></i>
+                    {{ isGeneratingPdf ? 'Gerando...' : 'Baixar PDF' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Toast -->
+        <transition name="fade">
+          <div
+            v-if="emissionToast"
+            class="fixed bottom-5 right-5 z-[60] max-w-sm bg-slate-900 dark:bg-slate-800 text-white text-sm rounded-xl shadow-2xl px-4 py-3 flex items-start gap-2.5"
+          >
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 mt-0.5 shrink-0"></i>
+            <span class="flex-1">{{ emissionToast }}</span>
+            <button @click="emissionToast = null" class="text-slate-400 hover:text-white transition-colors">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </transition>
+
         <!-- Modal: Novo Cliente -->
         <transition name="fade">
           <div
@@ -2320,7 +2998,7 @@
             ></div>
             <!-- Modal body -->
             <div
-              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel max-h-[90vh] flex flex-col"
             >
               <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
                 <div class="flex items-start gap-3 min-w-0">
@@ -2344,7 +3022,7 @@
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
-              <div class="p-6 space-y-4">
+              <div class="p-6 space-y-4 overflow-y-auto">
                 <div>
                   <label
                     class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
@@ -2369,6 +3047,55 @@
                     placeholder="Breves notas sobre o cliente..."
                     class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
                   ></textarea>
+                </div>
+
+                <div class="pt-4 border-t border-slate-300 dark:border-slate-800">
+                  <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
+                    <i data-lucide="receipt-text" class="w-3.5 h-3.5"></i>
+                    Dados para faturamento
+                  </p>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CNPJ / CPF</label>
+                      <input type="text" v-model="newClient.document" @blur="newClient.document = formatDocument(newClient.document)" placeholder="00.000.000/0000-00"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">E-mail</label>
+                      <input type="email" v-model="newClient.email" placeholder="financeiro@cliente.com"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Endereço</label>
+                      <input type="text" v-model="newClient.address" placeholder="Rua, número e complemento"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Bairro</label>
+                      <input type="text" v-model="newClient.district"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CEP</label>
+                      <input type="text" v-model="newClient.zip" @blur="newClient.zip = formatZip(newClient.zip)" placeholder="00000-000"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Cidade</label>
+                      <input type="text" v-model="newClient.city"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">UF</label>
+                      <input type="text" v-model="newClient.state" maxlength="2"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Telefone</label>
+                      <input type="text" v-model="newClient.phone"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                  </div>
                 </div>
               </div>
               <div
@@ -2704,7 +3431,7 @@
               @click="showEditClientModal = false"
             ></div>
             <div
-              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel max-h-[90vh] flex flex-col"
             >
               <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
                 <div class="flex items-start gap-3 min-w-0">
@@ -2728,7 +3455,7 @@
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
-              <div class="p-6 space-y-4">
+              <div class="p-6 space-y-4 overflow-y-auto">
                 <div>
                   <label
                     class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
@@ -2753,6 +3480,55 @@
                     placeholder="Breves notas sobre o cliente..."
                     class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
                   ></textarea>
+                </div>
+
+                <div class="pt-4 border-t border-slate-300 dark:border-slate-800">
+                  <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
+                    <i data-lucide="receipt-text" class="w-3.5 h-3.5"></i>
+                    Dados para faturamento
+                  </p>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CNPJ / CPF</label>
+                      <input type="text" v-model="editClientData.document" @blur="editClientData.document = formatDocument(editClientData.document)" placeholder="00.000.000/0000-00"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">E-mail</label>
+                      <input type="email" v-model="editClientData.email" placeholder="financeiro@cliente.com"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Endereço</label>
+                      <input type="text" v-model="editClientData.address" placeholder="Rua, número e complemento"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Bairro</label>
+                      <input type="text" v-model="editClientData.district"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">CEP</label>
+                      <input type="text" v-model="editClientData.zip" @blur="editClientData.zip = formatZip(editClientData.zip)" placeholder="00000-000"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Cidade</label>
+                      <input type="text" v-model="editClientData.city"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">UF</label>
+                      <input type="text" v-model="editClientData.state" maxlength="2"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Telefone</label>
+                      <input type="text" v-model="editClientData.phone"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+                  </div>
                 </div>
               </div>
               <div

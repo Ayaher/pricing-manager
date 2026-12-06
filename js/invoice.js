@@ -1,0 +1,273 @@
+// Pure helpers for invoice emission (no Vue/Firebase dependency).
+
+const MONTHS = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+];
+
+export function onlyDigits(value) {
+  return String(value || '').replace(/\D+/g, '');
+}
+
+export function formatDocument(value) {
+  const raw = String(value || '').trim();
+  const digits = onlyDigits(raw);
+  if (digits.length === 14) {
+    return digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  }
+  if (digits.length === 11) {
+    return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+  }
+  return raw;
+}
+
+export function formatZip(value) {
+  const digits = onlyDigits(value);
+  if (digits.length === 8) return digits.replace(/^(\d{5})(\d{3})$/, '$1-$2');
+  return String(value || '').trim();
+}
+
+export function formatDateBR(isoDate) {
+  const value = String(isoDate || '').substring(0, 10);
+  const [y, m, d] = value.split('-');
+  if (!y || !m || !d) return '—';
+  return `${d}/${m}/${y}`;
+}
+
+export function formatMoneyBR(value) {
+  const number = Number(value || 0);
+  return number.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function periodLabel(period) {
+  if (!period) return '';
+  if (period === 'one-time') return 'Pagamento Único';
+  const [year, month] = String(period).split('-');
+  const index = parseInt(month, 10) - 1;
+  if (!MONTHS[index]) return period;
+  return `${MONTHS[index]} ${year}`;
+}
+
+export function monthLabel(date = new Date()) {
+  return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+export function currentMonthLabel(from = new Date()) {
+  return monthLabel(new Date(from.getFullYear(), from.getMonth(), 1));
+}
+
+export function previousMonthLabel(from = new Date()) {
+  return monthLabel(new Date(from.getFullYear(), from.getMonth() - 1, 1));
+}
+
+export function cityLine(entity) {
+  if (!entity) return '';
+  const city = [entity.city, entity.state].filter(Boolean).join(' / ');
+  return [city, entity.zip ? `CEP ${formatZip(entity.zip)}` : '']
+    .filter(Boolean)
+    .join(' · ');
+}
+
+// Sequential number per year, e.g. 2026-0007. It is editable in the modal.
+export function nextInvoiceNumber(clients = []) {
+  const year = new Date().getFullYear();
+  let highest = 0;
+  clients.forEach((client) => {
+    (client.services || []).forEach((service) => {
+      (service.invoices || []).forEach((invoice) => {
+        const number = invoice.emission && invoice.emission.number;
+        const match = /^(\d{4})-(\d+)$/.exec(String(number || ''));
+        if (match && Number(match[1]) === year) {
+          highest = Math.max(highest, Number(match[2]));
+        }
+      });
+    });
+  });
+  return `${year}-${String(highest + 1).padStart(4, '0')}`;
+}
+
+/**
+ * Distributes `amount` across the real service items proportionally to their
+ * cost, using the largest remainder method so the lines add up exactly.
+ * Buffer items are internal adjustments and stay hidden from the client.
+ */
+export function buildRateioLines(items, amount) {
+  const realItems = (items || [])
+    .filter((item) => item.type !== 'buffer')
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      detail: item.type === 'hourly' && item.value ? `${item.value}h` : '',
+      subtotal: Number(item.subtotal || 0),
+    }))
+    .filter((item) => item.subtotal > 0);
+
+  const totalCents = Math.round(Number(amount || 0) * 100);
+  if (totalCents <= 0) return [];
+
+  if (realItems.length === 0) {
+    return [{ id: 'service', description: 'Serviço prestado no período', detail: '', amount: totalCents / 100 }];
+  }
+
+  const realCosts = realItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const factor = realCosts > 0 ? Number(amount || 0) / realCosts : 0;
+  const entries = realItems.map((item) => {
+    const exactCents = item.subtotal * factor * 100;
+    const cents = Math.floor(exactCents);
+    return { item, cents, remainder: exactCents - cents };
+  });
+
+  let missing = totalCents - entries.reduce((sum, entry) => sum + entry.cents, 0);
+  const byRemainder = [...entries].sort((a, b) => b.remainder - a.remainder);
+  let cursor = 0;
+  while (missing > 0 && byRemainder.length > 0) {
+    byRemainder[cursor % byRemainder.length].cents += 1;
+    missing -= 1;
+    cursor += 1;
+  }
+
+  return entries.map((entry) => ({
+    id: entry.item.id,
+    description: entry.item.name,
+    detail: entry.item.detail,
+    amount: entry.cents / 100,
+  }));
+}
+
+export function emissionTotals(lines = [], discount = 0) {
+  const subtotal = lines.reduce((sum, line) => sum + Number(line.amount || 0), 0);
+  const off = Number(discount || 0);
+  return {
+    subtotal: Math.round(subtotal * 100) / 100,
+    discount: Math.round(off * 100) / 100,
+    total: Math.round((subtotal - off) * 100) / 100,
+  };
+}
+
+// Default text for the payment instructions, derived from the billing rules.
+export function defaultInstructions(billing, invoice) {
+  const parts = [];
+  if (billing && billing.lateFeeValue) {
+    const fee = billing.lateFeeType === 'fixed'
+      ? formatMoneyBR(billing.lateFeeValue)
+      : `${billing.lateFeeValue}%`;
+    parts.push(`Multa de ${fee} após o vencimento.`);
+  }
+  if (billing && billing.dailyInterestRate) {
+    parts.push(`Juros de ${billing.dailyInterestRate}% ao dia após o vencimento.`);
+  }
+  if (invoice && invoice.carryOver && invoice.carryOver.fromPeriod) {
+    parts.push(`Encargos de períodos anteriores já incluídos nesta fatura.`);
+  }
+  return parts.join(' ');
+}
+
+export function defaultEmission({ invoice, service, client, issuer, items, number }) {
+  const lines = buildRateioLines(items, invoice.baseAmount);
+  if (invoice.carryOver) {
+    const charges = Number(invoice.carryOver.lateFee || 0) + Number(invoice.carryOver.interest || 0);
+    if (charges > 0) {
+      lines.push({
+        id: 'carry-over',
+        description: `Encargos de ${periodLabel(invoice.carryOver.fromPeriod) || 'períodos anteriores'}`,
+        detail: 'Multa e juros por atraso',
+        amount: Math.round(charges * 100) / 100,
+      });
+    }
+  }
+  return {
+    number: number || '',
+    issuedAt: invoice.issueDate || new Date().toISOString().substring(0, 10),
+    dueDate: invoice.dueDate || '',
+    periodLabel: previousMonthLabel(),
+    serviceName: service ? service.name : '',
+    payer: {
+      name: client ? client.name : '',
+      document: client ? client.document || '' : '',
+      address: client ? client.address || '' : '',
+      district: client ? client.district || '' : '',
+      city: client ? client.city || '' : '',
+      state: client ? client.state || '' : '',
+      zip: client ? client.zip || '' : '',
+      email: client ? client.email || '' : '',
+      phone: client ? client.phone || '' : '',
+    },
+    receiver: {
+      legalName: issuer.legalName || '',
+      document: issuer.document || '',
+      address: issuer.address || '',
+      district: issuer.district || '',
+      city: issuer.city || '',
+      state: issuer.state || '',
+      zip: issuer.zip || '',
+      email: issuer.email || '',
+      phone: issuer.phone || '',
+      site: issuer.site || '',
+      footerNote: issuer.footerNote || '',
+    },
+    lines,
+    discount: 0,
+    notes: '',
+    instructions: defaultInstructions(service ? service.billing : null, invoice),
+    pixPayload: invoice.pixCode || '',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Every item that prevents the invoice from being issued.
+ * `action` tells the UI where the user must go to fix it.
+ */
+export function validateEmission({ emission, pixValidation }) {
+  const blockers = [];
+  const push = (code, message, action) => blockers.push({ code, message, action });
+  const receiver = emission.receiver || {};
+  const payer = emission.payer || {};
+  const totals = emissionTotals(emission.lines || [], emission.discount);
+
+  if (!String(receiver.legalName || '').trim()) push('receiver.legalName', 'Razão social do emitente não informada.', 'issuer');
+  if (onlyDigits(receiver.document).length !== 14 && onlyDigits(receiver.document).length !== 11) {
+    push('receiver.document', 'CNPJ do emitente ausente ou inválido.', 'issuer');
+  }
+  if (!String(receiver.address || '').trim()) push('receiver.address', 'Endereço do emitente não informado.', 'issuer');
+  if (!String(receiver.city || '').trim()) push('receiver.city', 'Cidade do emitente não informada.', 'issuer');
+  if (!String(receiver.state || '').trim()) push('receiver.state', 'UF do emitente não informada.', 'issuer');
+  if (onlyDigits(receiver.zip).length !== 8) push('receiver.zip', 'CEP do emitente ausente ou inválido.', 'issuer');
+  if (!String(receiver.email || '').trim()) push('receiver.email', 'E-mail de contato do emitente não informado.', 'issuer');
+
+  if (!String(payer.name || '').trim()) push('payer.name', 'Nome do pagador não informado.', 'client');
+  const payerDoc = onlyDigits(payer.document).length;
+  if (payerDoc !== 14 && payerDoc !== 11) push('payer.document', 'CNPJ/CPF do pagador ausente ou inválido.', 'client');
+  if (!String(payer.address || '').trim()) push('payer.address', 'Endereço do pagador não informado.', 'client');
+  if (!String(payer.city || '').trim()) push('payer.city', 'Cidade do pagador não informada.', 'client');
+  if (!String(payer.state || '').trim()) push('payer.state', 'UF do pagador não informada.', 'client');
+  if (onlyDigits(payer.zip).length !== 8) push('payer.zip', 'CEP do pagador ausente ou inválido.', 'client');
+
+  if (!String(emission.number || '').trim()) push('emission.number', 'Número da fatura não informado.', 'form');
+  if (!String(emission.issuedAt || '').trim()) push('emission.issuedAt', 'Data de emissão não informada.', 'form');
+  if (!String(emission.dueDate || '').trim()) push('emission.dueDate', 'Vencimento não informado.', 'form');
+  if (!String(emission.periodLabel || '').trim()) push('emission.periodLabel', 'Mês referente não informado.', 'form');
+  if (!(emission.lines || []).some((line) => String(line.description || '').trim() && Number(line.amount) > 0)) {
+    push('emission.lines', 'A discriminação precisa de ao menos uma linha com descrição e valor.', 'form');
+  }
+  if (!(totals.total > 0)) push('emission.total', 'O total da fatura precisa ser maior que zero.', 'form');
+  if (pixValidation && !pixValidation.ok) push('pix', pixValidation.reason, 'pix');
+
+  return blockers;
+}
+
+export function slugify(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+// <cliente>-fatura-<mes-referencia>.pdf
+export function invoiceFileName(emission) {
+  const payer = slugify((emission.payer || {}).name) || 'cliente';
+  const period = slugify(emission.periodLabel) || 'periodo';
+  return `${payer}-fatura-${period}.pdf`;
+}
