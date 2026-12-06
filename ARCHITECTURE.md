@@ -41,7 +41,7 @@ markup-por-dentro/
 ├── css/
 │   └── styles.css          # Custom CSS (scrollbars, transitions) + responsive helpers
 ├── js/
-│   ├── theme-init.js       # Head bootstrap: applies the saved/OS theme class before paint
+│   ├── theme-init.js       # Head bootstrap: applies the saved/OS theme + privacy classes before paint
 │   ├── tailwind.config.js  # Tailwind Play CDN config: brand palette + design tokens (see §7.4)
 │   └── app.js              # Vue app (data, computed, watch, methods) + Firebase integration
 ├── images/                 # Branding (see below)
@@ -54,7 +54,7 @@ markup-por-dentro/
 └── ARCHITECTURE.md         # Architectural guide for LLMs & developers (this document)
 ```
 
-**Load order in `<head>` (important)**: `js/theme-init.js` (applies the dark class before first paint based on `localStorage`/OS) → Tailwind CDN script → `js/tailwind.config.js` → other CDN libs → `css/styles.css`. Vue itself is the global build, and `js/app.js` is a native ES module loaded at the end of `<body>` (`type="module"` is deferred, so `#app` already exists when it runs). Keep the Tailwind config as a classic (non-module) script *after* the CDN script, otherwise `tailwind` is undefined.
+**Load order in `<head>` (important)**: `js/theme-init.js` (applies the `dark` and `hide-values` classes before first paint based on `localStorage`/OS) → Tailwind CDN script → `js/tailwind.config.js` → other CDN libs → `css/styles.css`. Vue itself is the global build, and `js/app.js` is a native ES module loaded at the end of `<body>` (`type="module"` is deferred, so `#app` already exists when it runs). Keep the Tailwind config as a classic (non-module) script *after* the CDN script, otherwise `tailwind` is undefined.
 
 ---
 
@@ -287,6 +287,15 @@ All colors live in [`js/tailwind.config.js`](file:///home/afonso/Workspaces/BBex
 * Semantic colors are reserved for meaning and never used decoratively: `emerald` (profit/paid), `amber` (taxes/pending), `red`/`rose` (expense/overdue).
 * Theme-dependent literals outside Tailwind: scrollbar colors in [`css/styles.css`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/css/styles.css) (CSS variables) and the Chart.js series in `renderExpenseChart()` (navy series swaps `brand-400`/`brand-600` by theme). `<meta name="theme-color">` is updated by `applyTheme()`.
 * Contrast floor: 4.5:1 for text, both themes. Verify any new pairing before shipping.
+
+### 7.5 Value privacy mode
+The eye button in the topbar (between the sync indicator and the user menu) masks every monetary value.
+
+* **State**: `hideValues` (+ `toggleValues()`), persisted in `localStorage["bbex-values-hidden"]` and mirrored to the `hide-values` class on `<html>` (also applied by `js/theme-init.js` before first paint). No writes to Firestore.
+* **Template rule**: use `money(value)` for every displayed amount — it returns `R$ ••••` while hidden and otherwise delegates to `formatCurrency()`. **Never** call `formatCurrency()` from the template, and never use `money()` to build strings that get persisted (invoice descriptions use `formatCurrency()` on purpose).
+* **Inputs**: monetary fields carry the `data-money` attribute; `css/styles.css` blurs them (`.hide-values [data-money]`) and clears the blur on `:focus`, so values are only visible while being edited.
+* **Chart**: `renderExpenseChart()` masks the Y ticks and the tooltip, and the `hideValues` watcher re-renders it (same pattern as the theme).
+* **Out of scope by design**: the didactic examples in “Entenda o Cálculo” (e.g. “R$ 100 → R$ 125”) are static text, not user data.
 
 ---
 

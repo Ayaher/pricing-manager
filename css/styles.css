@@ -71,6 +71,15 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Privacy mode: monetary inputs stay legible only while focused */
+.hide-values [data-money] {
+  filter: blur(5px);
+}
+
+.hide-values [data-money]:focus {
+  filter: none;
+}
+
 /* Shared mobile refinements */
 @media (max-width: 1023.98px) {
   .app-header {

@@ -29,6 +29,7 @@ const db = getFirestore(firebaseApp);
 const { createApp, nextTick } = Vue;
 
 const THEME_STORAGE_KEY = "bbex-theme";
+const VALUES_HIDDEN_STORAGE_KEY = "bbex-values-hidden";
 const systemPrefersDark = () =>
   !!(
     window.matchMedia &&
@@ -43,6 +44,13 @@ const resolveInitialTheme = () => {
     /* localStorage unavailable */
   }
   return systemPrefersDark();
+};
+const resolveInitialValuesHidden = () => {
+  try {
+    return localStorage.getItem(VALUES_HIDDEN_STORAGE_KEY) === "true";
+  } catch (e) {
+    return false;
+  }
 };
 
 const app = createApp({
@@ -65,6 +73,7 @@ const app = createApp({
       syncTimeout: null,
 
       isDark: resolveInitialTheme(),
+      hideValues: resolveInitialValuesHidden(),
       globalParams: {
         hourlyRate: 60,
         profitMargin: 50,
@@ -696,6 +705,18 @@ const app = createApp({
         style: "currency",
         currency: "BRL",
       }).format(value || 0);
+    },
+    /* Presentation-only mask: never use this when building strings that get persisted. */
+    money(value) {
+      return this.hideValues ? "R$ ••••" : this.formatCurrency(value);
+    },
+    toggleValues() {
+      this.hideValues = !this.hideValues;
+      try {
+        localStorage.setItem(VALUES_HIDDEN_STORAGE_KEY, String(this.hideValues));
+      } catch (e) {
+        /* localStorage unavailable */
+      }
     },
     parseBrCurrency(val) {
       if (!val) return 0;
@@ -1830,7 +1851,8 @@ const app = createApp({
       }
     },
     applyTheme() {
-      document.documentElement.className = this.isDark ? "dark" : "";
+      document.documentElement.classList.toggle("dark", this.isDark);
+      document.documentElement.classList.toggle("hide-values", this.hideValues);
       const themeColor = document.querySelector('meta[name="theme-color"]');
       if (themeColor) themeColor.setAttribute("content", this.isDark ? "#0C1236" : "#FFFCFC");
     },
@@ -2107,7 +2129,7 @@ const app = createApp({
                   let label = context.dataset.label || '';
                   if (label) label += ': ';
                   if (context.parsed.y !== null) {
-                    label += new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(context.parsed.y);
+                    label += this.money(context.parsed.y);
                   }
                   return label;
                 }
@@ -2126,6 +2148,7 @@ const app = createApp({
               beginAtZero: true,
               ticks: {
                 callback: (value) => {
+                  if (this.hideValues) return 'R$ ••••';
                   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
                 }
               },
@@ -2225,7 +2248,12 @@ const app = createApp({
         this.renderExpenseChart();
       }
     },
-    globalParams: {
+    hideValues(hidden) {
+      document.documentElement.classList.toggle("hide-values", hidden);
+      if (this.currentView === "dashboard" && document.getElementById("expenseEvolutionChart")) {
+        this.renderExpenseChart();
+      }
+    },    globalParams: {
       deep: true,
       handler() {
         this.saveData();

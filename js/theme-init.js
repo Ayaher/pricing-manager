@@ -5,6 +5,9 @@
       ? stored === "dark"
       : window.matchMedia("(prefers-color-scheme: dark)").matches;
     if (isDark) document.documentElement.classList.add("dark");
+    if (localStorage.getItem("bbex-values-hidden") === "true") {
+      document.documentElement.classList.add("hide-values");
+    }
   } catch (e) {
     /* localStorage unavailable */
   }
