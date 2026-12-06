@@ -28,6 +28,23 @@ const db = getFirestore(firebaseApp);
 
 const { createApp, nextTick } = Vue;
 
+const THEME_STORAGE_KEY = "bbex-theme";
+const systemPrefersDark = () =>
+  !!(
+    window.matchMedia &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  );
+const resolveInitialTheme = () => {
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === "dark") return true;
+    if (stored === "light") return false;
+  } catch (e) {
+    /* localStorage unavailable */
+  }
+  return systemPrefersDark();
+};
+
 const app = createApp({
   data() {
     return {
@@ -41,11 +58,13 @@ const app = createApp({
       loginError: "",
       isLoggingIn: false,
       isMobileMenuOpen: false,
+      showUserMenu: false,
+      showLogoutModal: false,
 
       syncStatus: "synced",
       syncTimeout: null,
 
-      isDark: true,
+      isDark: resolveInitialTheme(),
       globalParams: {
         hourlyRate: 60,
         profitMargin: 50,
@@ -1810,9 +1829,39 @@ const app = createApp({
         this.isLoggingIn = false;
       }
     },
+    applyTheme() {
+      document.documentElement.className = this.isDark ? "dark" : "";
+    },
+    toggleTheme() {
+      this.isDark = !this.isDark;
+      try {
+        localStorage.setItem(
+          THEME_STORAGE_KEY,
+          this.isDark ? "dark" : "light",
+        );
+      } catch (e) {
+        /* localStorage unavailable */
+      }
+    },
+    toggleUserMenu() {
+      this.showUserMenu = !this.showUserMenu;
+    },
+    closeUserMenu() {
+      this.showUserMenu = false;
+    },
+    openLogoutModal() {
+      this.closeUserMenu();
+      this.showLogoutModal = true;
+    },
+    confirmLogout() {
+      this.showLogoutModal = false;
+      this.logout();
+    },
     async logout() {
       this.isDataReady = false;
       this.loadError = "";
+      this.showUserMenu = false;
+      this.showLogoutModal = false;
       if (this.syncTimeout) {
         clearTimeout(this.syncTimeout);
         this.syncTimeout = null;
@@ -1830,7 +1879,7 @@ const app = createApp({
         this.refreshIcons();
         return;
       }
-      document.documentElement.className = this.isDark ? "dark" : "";
+      this.applyTheme();
       this.applyRoute();
       this.isInitializing = false;
       this.$nextTick(() => {
@@ -1854,7 +1903,6 @@ const app = createApp({
           globalParams: this.globalParams,
           clients: this.clients,
           expensesHistory: this.expensesHistory,
-          isDark: this.isDark,
         };
         try {
           await setDoc(doc(db, "users", this.userUid), data);
@@ -1879,7 +1927,6 @@ const app = createApp({
         const docSnap = await getDoc(doc(db, "users", this.userUid));
         if (docSnap.exists()) {
           const parsed = docSnap.data();
-          if (parsed.isDark !== undefined) this.isDark = parsed.isDark;
           if (parsed.globalParams)
             this.globalParams = {
               ...this.globalParams,
@@ -2105,6 +2152,23 @@ const app = createApp({
     },
   },
   mounted() {
+    this.applyTheme();
+    const schemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = (event) => {
+      let stored = null;
+      try {
+        stored = localStorage.getItem(THEME_STORAGE_KEY);
+      } catch (e) {
+        /* localStorage unavailable */
+      }
+      if (!stored) this.isDark = event.matches;
+    };
+    if (schemeQuery.addEventListener) {
+      schemeQuery.addEventListener("change", onSchemeChange);
+    } else if (schemeQuery.addListener) {
+      schemeQuery.addListener(onSchemeChange);
+    }
+
     onAuthStateChanged(auth, async (user) => {
       if (user) {
         this.userUid = user.uid;
@@ -2119,10 +2183,12 @@ const app = createApp({
           this.refreshIcons();
           return;
         }
-        document.documentElement.className = this.isDark ? "dark" : "";
+        this.applyTheme();
         // Restore view from URL hash after data is available
         this.isMobileMenuOpen = false;
         this.openServiceMenuId = null;
+        this.showUserMenu = false;
+        this.showLogoutModal = false;
         this.applyRoute();
         this.isInitializing = false;
       } else {
@@ -2133,6 +2199,8 @@ const app = createApp({
         this.clients = [];
         this.isMobileMenuOpen = false;
         this.openServiceMenuId = null;
+        this.showUserMenu = false;
+        this.showLogoutModal = false;
         this.isInitializing = false;
       }
       this.$nextTick(() => {
@@ -2149,9 +2217,8 @@ const app = createApp({
     });
   },
   watch: {
-    isDark(val) {
-      document.documentElement.className = val ? "dark" : "";
-      this.saveData();
+    isDark() {
+      this.applyTheme();
     },
     globalParams: {
       deep: true,
@@ -2210,13 +2277,21 @@ const app = createApp({
     showPixModal(val) {
       if (val) this.refreshIcons();
     },
+    showLogoutModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showUserMenu(val) {
+      if (val) this.refreshIcons();
+    },
     currentView() {
       this.isMobileMenuOpen = false;
       this.closeServiceMenu();
+      this.showUserMenu = false;
     },
     selectedClientId() {
       this.isMobileMenuOpen = false;
       this.closeServiceMenu();
+      this.showUserMenu = false;
       this.refreshIcons();
     },
     openServiceMenuId(val) {
