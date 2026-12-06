@@ -32,6 +32,8 @@ const app = createApp({
   data() {
     return {
       isInitializing: true,
+      isDataReady: false,
+      loadError: "",
       isAuthenticated: false,
       userEmail: "",
       userUid: null,
@@ -53,6 +55,9 @@ const app = createApp({
       expensesHistory: [],
 
       selectedClientId: null,
+      openServiceMenuId: null,
+      serviceMenuOpenUp: false,
+      serviceMenuMaxHeight: "280px",
 
       // Modals
       showNewClientModal: false,
@@ -453,6 +458,39 @@ const app = createApp({
       nextTick(() => {
         this.refreshIcons();
       });
+    },
+
+    toggleServiceMenu(serviceId, event) {
+      if (this.openServiceMenuId === serviceId) {
+        this.openServiceMenuId = null;
+        return;
+      }
+      if (event && event.currentTarget) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom - 12;
+        const spaceAbove = rect.top - 12;
+        // Prefer the side of the viewport with more room for the popup.
+        this.serviceMenuOpenUp = spaceBelow < spaceAbove;
+        this.serviceMenuMaxHeight = `${Math.max(
+          120,
+          this.serviceMenuOpenUp ? spaceAbove : spaceBelow,
+        )}px`;
+      }
+      this.openServiceMenuId = serviceId;
+    },
+
+    closeServiceMenu() {
+      this.openServiceMenuId = null;
+    },
+
+    serviceMenuAction(action, service) {
+      if (!service) return;
+      this.closeServiceMenu();
+      if (action === "breakdown") this.openClientInvoiceModal(service);
+      else if (action === "invoices") this.openInvoiceView(service.id);
+      else if (action === "edit") this.openEditServiceModal(service);
+      else if (action === "duplicate") this.openDuplicateServiceModal(service);
+      else if (action === "delete") this.confirmDeleteService(service);
     },
 
     getClientReceitaRecorrente(client) {
@@ -1773,12 +1811,37 @@ const app = createApp({
       }
     },
     async logout() {
+      this.isDataReady = false;
+      this.loadError = "";
+      if (this.syncTimeout) {
+        clearTimeout(this.syncTimeout);
+        this.syncTimeout = null;
+      }
       await signOut(auth);
+    },
+    async retryLoad() {
+      if (!this.userUid) return;
+      this.loadError = "";
+      this.isInitializing = true;
+      const loaded = await this.loadData();
+      if (!loaded) {
+        this.loadError =
+          "Não foi possível carregar seus dados. Verifique sua conexão e tente novamente.";
+        this.refreshIcons();
+        return;
+      }
+      document.documentElement.className = this.isDark ? "dark" : "";
+      this.applyRoute();
+      this.isInitializing = false;
+      this.$nextTick(() => {
+        if (this.currentView === "dashboard") this.renderExpenseChart();
+      });
+      this.refreshIcons();
     },
 
     // -- Persistence --
     saveData() {
-      if (!this.isAuthenticated || !this.userUid) return;
+      if (!this.isDataReady || !this.isAuthenticated || !this.userUid) return;
 
       this.syncStatus = "syncing";
 
@@ -1803,8 +1866,15 @@ const app = createApp({
       }, 1000);
     },
     async loadData() {
-      if (!this.userUid) return;
+      if (!this.userUid) return false;
 
+      this.isDataReady = false;
+      if (this.syncTimeout) {
+        clearTimeout(this.syncTimeout);
+        this.syncTimeout = null;
+      }
+
+      let migrationNeedsSave = false;
       try {
         const docSnap = await getDoc(doc(db, "users", this.userUid));
         if (docSnap.exists()) {
@@ -1865,7 +1935,6 @@ const app = createApp({
             });
             this.clients = parsed.clients;
             // MIGRATION: Mark all pre-existing invoices (no fechamentoId, no ignoredInClosing set) as ignored in closing
-            let migrationNeedsSave = false;
             this.clients.forEach(c => {
               (c.services || []).forEach(s => {
                 (s.invoices || []).forEach(inv => {
@@ -1895,14 +1964,20 @@ const app = createApp({
             });
             // Compute invoice statuses after loading and migration
             this.computeAllInvoices();
-            if (migrationNeedsSave) this.saveData();
           }
           if (parsed.expensesHistory) {
             this.expensesHistory = parsed.expensesHistory;
           }
         }
+        // Let watchers triggered by hydration run while writes are still blocked,
+        // so loading data never causes a Firestore write.
+        await this.$nextTick();
+        this.isDataReady = true;
+        if (migrationNeedsSave) this.saveData();
+        return true;
       } catch (e) {
         console.error("Failed to read from Firestore", e);
+        return false;
       }
     },
     renderExpenseChart() {
@@ -2035,17 +2110,31 @@ const app = createApp({
         this.userUid = user.uid;
         this.userEmail = user.email;
         this.isAuthenticated = true;
-        await this.loadData();
+        this.isInitializing = true;
+        this.loadError = "";
+        const loaded = await this.loadData();
+        if (!loaded) {
+          this.loadError =
+            "Não foi possível carregar seus dados. Verifique sua conexão e tente novamente.";
+          this.refreshIcons();
+          return;
+        }
         document.documentElement.className = this.isDark ? "dark" : "";
         // Restore view from URL hash after data is available
+        this.isMobileMenuOpen = false;
+        this.openServiceMenuId = null;
         this.applyRoute();
+        this.isInitializing = false;
       } else {
         this.isAuthenticated = false;
+        this.isDataReady = false;
         this.userUid = null;
         this.userEmail = "";
         this.clients = [];
+        this.isMobileMenuOpen = false;
+        this.openServiceMenuId = null;
+        this.isInitializing = false;
       }
-      this.isInitializing = false;
       this.$nextTick(() => {
         if (this.currentView === "dashboard") {
           this.renderExpenseChart();
@@ -2123,10 +2212,15 @@ const app = createApp({
     },
     currentView() {
       this.isMobileMenuOpen = false;
+      this.closeServiceMenu();
     },
     selectedClientId() {
       this.isMobileMenuOpen = false;
+      this.closeServiceMenu();
       this.refreshIcons();
+    },
+    openServiceMenuId(val) {
+      if (val) this.refreshIcons();
     },
   },
 });

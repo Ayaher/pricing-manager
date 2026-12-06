@@ -11,7 +11,9 @@ This document provides a comprehensive technical overview of the BBEX Single Pag
 ### Key Characteristics:
 * **Split by responsibility**: The Vue in-DOM template lives in [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html), custom styles in [`css/styles.css`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/css/styles.css), the Tailwind Play CDN config in [`js/tailwind.config.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/tailwind.config.js), and reactive state/business logic/Firebase persistence in [`js/app.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/app.js).
 * **No Build Step / Zero Tooling Setup**: Runs directly in the browser via CDN script tags (Vue 3 ESM, Tailwind CSS, Chart.js, Lucide Icons, Firebase v10 SDK). All local assets use relative paths, so the app works unchanged on GitHub Pages (including project subpaths like `/repo/`).
-* **Mobile-first shell**: The sidebar becomes an off-canvas drawer below `1024px` (`isMobileMenuOpen`), with a compact top bar and shared responsive utility classes described in §8.4.
+* **Mobile-first shell**: The sidebar becomes an off-canvas drawer below `1024px` (`isMobileMenuOpen`), with a compact top bar and shared responsive utility classes described in §8.4. Service items render as stacked cards on small screens instead of a horizontally scrolled table.
+* **Branding assets**: Official logos/icons live in [`images/`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/images). Use the pre-cropped `bbex-logo-light.png` (navy, light theme) and `bbex-logo-dark.png` (white, dark theme) through `dark:hidden` / `hidden dark:block`; `bbex-logo-small.png` is the favicon.
+* **Write-safe bootstrap**: Until the user document is fully loaded (`isDataReady === true`), the app shows a blocking loading screen and `saveData()` is a no-op. See §7.3.
 * **Self-Contained Reactive Architecture**: Powered by Vue 3 Global Build (`createApp`) with reactive data, computed properties, watchers, and methods.
 
 ---
@@ -39,7 +41,13 @@ markup-por-dentro/
 ├── js/
 │   ├── tailwind.config.js  # Tailwind Play CDN config (loaded after the CDN script)
 │   └── app.js              # Vue app (data, computed, watch, methods) + Firebase integration
-├── favicon.svg             # Application icon
+├── images/                 # Branding (see below)
+│   ├── bbex-logo-light.png # Cropped logo for light backgrounds (navy)
+│   ├── bbex-logo-dark.png  # Cropped logo for dark backgrounds (white)
+│   ├── bbex-logo-small.png # Favicon (white background)
+│   ├── bbex-icon.png       # Cropped symbol only
+│   └── *-transparent.png   # Original full-canvas source files (keep untouched)
+├── favicon.svg             # Legacy icon (no longer linked)
 └── ARCHITECTURE.md         # Architectural guide for LLMs & developers (this document)
 ```
 
@@ -54,11 +62,14 @@ flowchart TD
     A[Page Loaded] --> B[Firebase Auth Observer initialized]
     B --> C{Authenticated?}
     C -- No --> D[Show Login Screen]
-    C -- Yes --> E[Load User Data from Firestore]
-    E --> F[Run Schema Migrations in loadData]
-    F --> G[Compute Invoice Statuses]
-    G --> H[Apply URL Route Hash]
-    H --> I[Render Main App View & Call refreshIcons]
+    C -- Yes --> E[Blocking loading screen: isInitializing = true]
+    E --> F[Load User Data from Firestore]
+    F --> G[Run Schema Migrations in loadData]
+    G --> H[Compute Invoice Statuses]
+    H --> I[Flush load-time watchers, set isDataReady = true]
+    I --> J[Apply URL Route Hash]
+    J --> K[Render Main App View & Call refreshIcons]
+    F -- read error --> L[Keep blocked: loadError + Tentar novamente / Sair]
 ```
 
 ### Lifecycle Steps:
@@ -67,10 +78,13 @@ flowchart TD
    - Unauthenticated: Shows Login modal (`!isAuthenticated`).
    - Authenticated: Fetches user document `users/{userUid}` from Firestore.
 3. **Migration & Initialization**:
+   - Keeps `isInitializing` true, so the full-screen loader blocks every interaction.
    - Executes `loadData()` which runs safety fallbacks & schema migrations for backward compatibility.
    - Runs `computeAllInvoices()` to calculate overdue states, carry-over charges, and recurring invoice generation.
+   - Waits one `nextTick` and only then sets `isDataReady = true`, so watchers fired by hydration never write to Firestore. Explicit migrations are saved afterwards.
    - Reads URL hash via `applyRoute()` (e.g. `#dashboard/clientId/invoices/serviceId`).
    - Mounts view and triggers `refreshIcons()`.
+   - On read failure, `loadData()` returns `false`: the loader stays on screen with `loadError` and retry/logout buttons instead of exposing default data.
 
 ---
 
@@ -255,6 +269,7 @@ refreshIcons() {
 
 ### 7.3 Data Persistence & Debounced Cloud Sync
 * State changes trigger deep watchers on `clients`, `expensesHistory`, `globalParams`, and `isDark`.
+* **Load gate (critical)**: `saveData()` returns immediately while `isDataReady` is `false`. `loadData()` starts by clearing pending sync timers, and only enables writes after hydration + one `nextTick`. This prevents load-induced overwrites/races on Firestore. `logout()` also drops pending timers and readiness. Never call `saveData()` from hydration code without re-enabling the gate afterwards.
 * `saveData()` debounces writes to Firestore by 1000ms to avoid unnecessary API calls.
 * UI reflects sync status in the sidebar header (`syncStatus`: `'synced'` \| `'syncing'` \| `'error'`).
 * **Firestore Payload Guard**: Large files (e.g. invoice payment receipt base64 strings) MUST NOT be saved in the user's primary document. They are stored in `users/{userUid}/receipts/{invoiceId}` to keep the main user document well under Firestore's 1MB limit.
@@ -290,7 +305,8 @@ The app must remain usable from ~360px-wide phones to wide desktops.
   * `.app-header` — on `<1024px`: auto height, `flex-wrap`, reduced padding. Apply to every view `<header>`.
   * `.view-pad` — on `<640px`: `1rem` padding. Apply to the scroll container/body of each view.
   * `.modal-root` / `.modal-panel` — applied to every modal overlay/panel: on `<640px` the overlay gets padding and the panel is `max-width: 100%` with `max-height: calc(100dvh - 1.5rem)` and vertical scroll.
-* **Tables**: wrap every table in an `overflow-x-auto` container and give the `<table>` a sensible `min-w-[...]` so columns stay readable instead of squashing.
+* **Tables**: wrap every table in an `overflow-x-auto` container and give the `<table>` a sensible `min-w-[...]` so columns stay readable instead of squashing. Items tables stay desktop-only (`hidden lg:block`) and are mirrored by stacked cards (`lg:hidden`) on mobile.
+* **Service card**: header shows title, stats (`R$ x/h`, `Lucro %`, `Impostos %`), tags, the final price and a single kebab menu. The menu state is `openServiceMenuId` (+ `serviceMenuOpenUp` for flip direction) and actions flow through `serviceMenuAction(action, service)`; a transparent backdrop closes it on outside click, the card becomes `overflow-visible` only while open, and icons are refreshed by the `openServiceMenuId` watcher.
 * **Verification**: at 390×844 and 360×640 there must be no horizontal scroll on `document.documentElement`; tables scroll only inside their own container.
 
 ---
@@ -317,5 +333,8 @@ The app must remain usable from ~360px-wide phones to wide desktops.
 * [ ] Brazilian currency strings are parsed using `parseBrCurrency()`.
 * [ ] Schema additions are protected with defaults/migrations in `loadData()`.
 * [ ] Binary file uploads use subcollections rather than polluting root user document state.
-* [ ] New views use `.app-header`/`.view-pad`, new modals use `.modal-root`/`.modal-panel`, and new tables are horizontally scrollable on mobile.
+* [ ] New views use `.app-header`/`.view-pad`, new modals use `.modal-root`/`.modal-panel`, and new tables have a mobile counterpart or horizontal scroll.
+* [ ] New service-level actions go into the kebab menu (`serviceMenuAction`), not as extra header buttons.
+* [ ] Branding uses `images/bbex-logo-light.png` + `images/bbex-logo-dark.png` (never the 2000×2000 originals directly).
+* [ ] Nothing writes to Firestore before `isDataReady`; hydration never triggers `saveData()`.
 * [ ] No horizontal page scroll at 390px and 360px widths.
