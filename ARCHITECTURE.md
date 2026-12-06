@@ -314,6 +314,7 @@ Deleting items, expenses, or invoices auto-confirms without text input. Always c
 The app must remain usable from ~360px-wide phones to wide desktops.
 
 * **App shell**: `<aside>` is `fixed` and slides in via `isMobileMenuOpen` below `lg` (`1024px`); above `lg` it is `lg:relative` and always visible. The mobile top bar (`lg:hidden`) hosts the hamburger. The drawer closes automatically through watchers on `currentView` and `selectedClientId`, plus a click handler on the navigation area.
+* **Sidebar brand lockup**: the sidebar header is exactly `h-14` (56px) — the same as the topbar — so both bottom borders form one continuous horizontal rule; `pl-8` puts the logo at `x = 32px`, aligned with the left edge of the nav buttons. Composition is the official wordmark (`h-6`) plus a bordered pill with the module name (`text-[9.5px]`, `tracking-[0.12em]`, hidden below `sm` so it never collides with the drawer close button). Sidebar section labels use the same `tracking-[0.12em]`, and the login card reuses the pill under the logo.
 * **Viewport height**: `css/styles.css` forces `height: 100dvh` on `html, body` when supported, so mobile browser chrome does not cut the layout. Keep the app a fixed-height shell with internal scroll areas; do not use `min-h-screen` for views.
 * **Helper classes (mobile-only rules live in `css/styles.css`)**:
   * `.app-header` — on `<1024px`: auto height, `flex-wrap`, reduced padding. Apply to every view `<header>`.

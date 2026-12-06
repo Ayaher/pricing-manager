@@ -110,9 +110,10 @@
               alt="BBEX"
               class="hidden dark:block h-10 w-auto mx-auto mb-2"
             />
-            <p class="text-sm text-slate-500 dark:text-slate-400">
-              Entre para acessar o módulo financeiro
-            </p>
+            <span
+              class="inline-flex text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 rounded-full px-2.5 py-1"
+              >Módulo Financeiro</span
+            >
           </div>
 
           <form @submit.prevent="login" class="space-y-4">
@@ -180,28 +181,27 @@
           :class="isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'"
           class="fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-slate-50 dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex flex-col h-full shrink-0 shadow-xl transition-transform duration-300 ease-in-out lg:transition-none lg:relative lg:inset-auto lg:z-20 lg:translate-x-0"
         >
-          <div class="p-6 border-b border-slate-300 dark:border-slate-800 flex items-center justify-between">
-            <div class="min-w-0">
-              <img
-                src="images/bbex-logo-light.png"
-                alt="BBEX"
-                class="h-7 w-auto dark:hidden"
-              />
-              <img
-                src="images/bbex-logo-dark.png"
-                alt="BBEX"
-                class="hidden dark:block h-7 w-auto"
-              />
-              <p
-                class="text-xs text-slate-700 dark:text-slate-400 uppercase tracking-widest mt-3 font-semibold"
-              >
-                Módulo Financeiro
-              </p>
-            </div>
+          <div
+            class="h-14 pl-8 pr-4 flex items-center gap-2.5 border-b border-slate-300 dark:border-slate-800"
+          >
+            <img
+              src="images/bbex-logo-light.png"
+              alt="BBEX"
+              class="h-6 w-auto shrink-0 dark:hidden"
+            />
+            <img
+              src="images/bbex-logo-dark.png"
+              alt="BBEX"
+              class="hidden dark:block h-6 w-auto shrink-0"
+            />
+            <span
+              class="hidden sm:inline-flex text-[9.5px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 rounded-full px-2 py-0.5 whitespace-nowrap"
+              >Módulo Financeiro</span
+            >
             <button
               @click="isMobileMenuOpen = false"
               aria-label="Fechar menu"
-              class="lg:hidden p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700 transition flex items-center justify-center"
+              class="ml-auto lg:hidden p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700 transition flex items-center justify-center"
             >
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
@@ -256,7 +256,7 @@
               class="mt-6 border-t border-slate-300 dark:border-slate-800 pt-6"
             >
               <h2
-                class="text-sm uppercase tracking-wider text-slate-700 dark:text-slate-400 font-semibold mb-4 flex items-center gap-2"
+                class="text-sm uppercase tracking-[0.12em] text-slate-700 dark:text-slate-400 font-semibold mb-4 flex items-center gap-2"
               >
                 <i data-lucide="users" class="w-4 h-4"></i> Clientes
               </h2>
