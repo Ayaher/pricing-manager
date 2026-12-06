@@ -1,0 +1,2139 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc,
+  deleteDoc,
+} from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCXG1lmJacdOFfr4zZTkz5lHaA9oGk6NJo",
+  authDomain: "bbex-management.firebaseapp.com",
+  projectId: "bbex-management",
+  storageBucket: "bbex-management.firebasestorage.app",
+  messagingSenderId: "678795799098",
+  appId: "1:678795799098:web:ae0819bc0f0c62239ae303",
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getFirestore(firebaseApp);
+
+const { createApp, nextTick } = Vue;
+
+const app = createApp({
+  data() {
+    return {
+      isInitializing: true,
+      isAuthenticated: false,
+      userEmail: "",
+      userUid: null,
+      loginForm: { email: "", password: "" },
+      loginError: "",
+      isLoggingIn: false,
+      isMobileMenuOpen: false,
+
+      syncStatus: "synced",
+      syncTimeout: null,
+
+      isDark: true,
+      globalParams: {
+        hourlyRate: 60,
+        profitMargin: 50,
+        taxMargin: 15,
+      },
+      clients: [],
+      expensesHistory: [],
+
+      selectedClientId: null,
+
+      // Modals
+      showNewClientModal: false,
+      showNewServiceModal: false,
+      showNewItemModal: false,
+      showNewBufferModal: false,
+
+      // Forms
+      newClient: { name: "", description: "" },
+      newService: {
+        name: "",
+        type: "one-time",
+        isActive: true,
+      },
+
+      targetServiceIdForNewItem: null,
+      newItem: { name: "", type: "hourly", value: null },
+      newBuffer: { value: null },
+
+      // Edit Forms
+      showEditClientModal: false,
+      editClientData: { id: "", name: "", description: "" },
+
+      showEditServiceModal: false,
+      editServiceData: {
+        id: "",
+        name: "",
+        type: "one-time",
+        hourlyRate: 0,
+        profitMargin: 0,
+        taxMargin: 0,
+        isActive: true,
+      },
+
+      showEditItemModal: false,
+      showEditBufferModal: false,
+      editItemServiceId: null,
+      editItemData: { id: "", name: "", type: "hourly", value: null },
+      editBufferData: { id: "", value: null },
+
+      // Duplicate Service Modal
+      showDuplicateServiceModal: false,
+      targetServiceIdForDuplication: null,
+      duplicateServiceName: "",
+
+      // Expenses Modal
+      showNewExpenseModal: false,
+      showMonthPicker: false,
+      monthAlreadyExistsError: false,
+      editingExpenseId: null,
+      pickerYear: new Date().getFullYear(),
+      expenseChartPeriod: 6,
+      newExpense: {
+        month: "",
+        rawMonth: "",
+        faturamento: null,
+        das: null,
+        darf: null,
+        proLaboreBruto: null,
+        custos: null,
+      },
+
+      // Delete Confirmation Modal
+      showDeleteModal: false,
+      deleteEntityType: null, // 'client', 'service', 'item', 'expense'
+      deleteTargetEntity: null,
+      deleteParentEntityId: null, // Needed for items
+      deleteConfirmationInput: "",
+      deleteError: false,
+
+      // UI states
+      currentView: "dashboard",
+      hoveredServiceCostsId: null,
+
+      // Invoice / Billing
+      selectedInvoiceServiceId: null,
+      showBillingSettingsModal: false,
+      billingSettingsForm: {
+        enabled: false,
+        startDate: "",
+        dayOfMonth: 1,
+        dueDays: 7,
+        lateFeeType: 'percent',
+        lateFeeValue: 2.0,
+        dailyInterestRate: 0.033,
+      },
+      showMarkPaidModal: false,
+      markPaidInvoiceId: null,
+      receiptDownloading: false,
+      markPaidForm: {
+        date: "",
+        paidAmount: "",
+        notes: "",
+        receiptBase64: null,
+        receiptName: null,
+        receiptMimeType: null,
+        showProportional: false,
+        proportionalDays: null,
+        proportionalTotal: null,
+      },
+      showEditInvoiceModal: false,
+      editInvoiceId: null,
+      editInvoiceServiceId: null,
+      editInvoiceForm: {
+        issueDate: "",
+        dueDate: "",
+        baseAmount: "",
+        hasCarryOver: false,
+        carryOverLateFee: "",
+        carryOverInterest: "",
+        carryOverFromPeriod: "",
+      },
+      showInvoiceDetailModal: false,
+      detailInvoice: null,
+      showPixModal: false,
+      pixInvoiceId: null,
+      pixModalForm: {
+        code: "",
+        qrCodeDataUrl: null,
+      },
+      pixCopyStatus: null,
+      pixSaveSuccess: false,
+      pixSaveTimeout: null,
+
+      // Client-Facing Invoice Breakdown
+      showClientInvoiceModal: false,
+      clientInvoiceServiceId: null,
+      clientInvoiceCopyStatus: false,
+      clientInvoiceCopyTimeout: null,
+    };
+  },
+  computed: {
+    selectedClient() {
+      return this.clients.find((c) => c.id === this.selectedClientId);
+    },
+    clientInvoiceService() {
+      if (!this.selectedClient || !this.clientInvoiceServiceId)
+        return null;
+      return (
+        this.selectedClient.services.find(
+          (service) => service.id === this.clientInvoiceServiceId,
+        ) || null
+      );
+    },
+    clientInvoiceBreakdown() {
+      const service = this.clientInvoiceService;
+      if (!service) return { items: [], total: 0 };
+
+      // Buffer items are internal pricing adjustments and must not be
+      // exposed to the client. Their value is diluted into the real items.
+      const realItems = (service.items || [])
+        .filter((item) => item.type !== "buffer")
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          subtotal: this.calculateItemSubtotal(service, item),
+        }))
+        .filter((item) => item.subtotal > 0);
+
+      const finalPrice = this.calculateFinalPrice(service);
+      const totalCents = Math.round(finalPrice * 100);
+      if (realItems.length === 0) {
+        // Services priced only through an adjustment have no real item to
+        // list, so present the amount as a single lump-sum line.
+        const items =
+          totalCents > 0
+            ? [
+                {
+                  id: "__service__",
+                  name: "Serviço",
+                  value: totalCents / 100,
+                },
+              ]
+            : [];
+        return { items, total: totalCents / 100 };
+      }
+
+      const realCosts = realItems.reduce(
+        (sum, item) => sum + item.subtotal,
+        0,
+      );
+      const factor = realCosts > 0 ? finalPrice / realCosts : 0;
+
+      const entries = realItems.map((item) => {
+        const exactCents = item.subtotal * factor * 100;
+        const cents = Math.floor(exactCents);
+        return {
+          id: item.id,
+          name: item.name,
+          cents,
+          remainder: exactCents - cents,
+        };
+      });
+
+      // Largest remainder method: distribute the leftover cents so the
+      // lines add up exactly to the final price shown to the admin.
+      let missingCents =
+        totalCents - entries.reduce((sum, entry) => sum + entry.cents, 0);
+      const byRemainder = [...entries].sort(
+        (a, b) => b.remainder - a.remainder,
+      );
+      let cursor = 0;
+      while (missingCents > 0) {
+        byRemainder[cursor % byRemainder.length].cents += 1;
+        missingCents -= 1;
+        cursor += 1;
+      }
+
+      return {
+        items: entries.map((entry) => ({
+          id: entry.id,
+          name: entry.name,
+          value: entry.cents / 100,
+        })),
+        total: totalCents / 100,
+      };
+    },
+    pixInvoice() {
+      if (!this.selectedInvoiceService || !this.pixInvoiceId) return null;
+      return (this.selectedInvoiceService.invoices || []).find((i) => i.id === this.pixInvoiceId) || null;
+    },
+    isPixCodeUnsaved() {
+      const savedCode = (this.pixInvoice && this.pixInvoice.pixCode) ? this.pixInvoice.pixCode.trim() : '';
+      const currentCode = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
+      return currentCode !== savedCode;
+    },
+    getDeleteEntityTypeName() {
+      if (this.deleteEntityType === "client") return "Cliente";
+      if (this.deleteEntityType === "service") return "Serviço";
+      if (this.deleteEntityType === "item") return "Item";
+      if (this.deleteEntityType === "expense") return "Fechamento";
+      if (this.deleteEntityType === "invoice") return "Fatura";
+      return "";
+    },
+    isDeleteConfirmed() {
+      if (!this.deleteTargetEntity) return false;
+      // Items, expenses, and invoices do not require string confirmation
+      if (
+        this.deleteEntityType === "item" ||
+        this.deleteEntityType === "expense" ||
+        this.deleteEntityType === "invoice"
+      )
+        return true;
+      return (
+        this.deleteConfirmationInput.trim() ===
+        this.deleteTargetEntity.name.trim()
+      );
+    },
+    dashboardTotalClients() {
+      return this.clients.length;
+    },
+    dashboardAReceber() {
+      let total = 0;
+      this.clients.forEach(client => {
+        client.services.forEach(service => {
+          if (!service.invoices) return;
+          service.invoices.forEach(inv => {
+            if (inv.status === 'pending' || inv.status === 'overdue') {
+              total += this.getInvoiceTotal(inv);
+            }
+          });
+        });
+      });
+      return total;
+    },
+    dashboardReceitaRecorrente() {
+      return this.clients.reduce((total, client) => {
+        return (
+          total +
+          client.services.reduce((srvTotal, service) => {
+            if (
+              service.type === "recurring" &&
+              service.isActive !== false
+            ) {
+              return srvTotal + this.calculateFinalPrice(service);
+            }
+            return srvTotal;
+          }, 0)
+        );
+      }, 0);
+    },
+    dashboardImpostosRecorrentes() {
+      return this.clients.reduce((total, client) => {
+        return (
+          total +
+          client.services.reduce((srvTotal, service) => {
+            if (
+              service.type === "recurring" &&
+              service.isActive !== false
+            ) {
+              return srvTotal + this.calculateImpostos(service);
+            }
+            return srvTotal;
+          }, 0)
+        );
+      }, 0);
+    },
+    dashboardLucroRecorrente() {
+      return this.clients.reduce((total, client) => {
+        return (
+          total +
+          client.services.reduce((srvTotal, service) => {
+            if (
+              service.type === "recurring" &&
+              service.isActive !== false
+            ) {
+              return srvTotal + this.calculateLucro(service);
+            }
+            return srvTotal;
+          }, 0)
+        );
+      }, 0);
+    },
+    sortedExpensesHistory() {
+      // Sort by year and month descending
+      const monthsOrder = {
+        'Janeiro': 1, 'Fevereiro': 2, 'Março': 3, 'Abril': 4,
+        'Maio': 5, 'Junho': 6, 'Julho': 7, 'Agosto': 8,
+        'Setembro': 9, 'Outubro': 10, 'Novembro': 11, 'Dezembro': 12
+      };
+      return [...this.expensesHistory].sort((a, b) => {
+        const [monthA, yearA] = a.month.split(' ');
+        const [monthB, yearB] = b.month.split(' ');
+        if (yearA !== yearB) {
+          return parseInt(yearB) - parseInt(yearA);
+        }
+        return monthsOrder[monthB] - monthsOrder[monthA];
+      });
+    },
+    selectedInvoiceService() {
+      if (!this.selectedClientId || !this.selectedInvoiceServiceId) return null;
+      const client = this.clients.find(c => c.id === this.selectedClientId);
+      if (!client) return null;
+      return client.services.find(s => s.id === this.selectedInvoiceServiceId) || null;
+    },
+    unlinkedPaidInvoices() {
+      let count = 0;
+      let total = 0;
+      this.clients.forEach(c => {
+        (c.services || []).forEach(s => {
+          (s.invoices || []).forEach(inv => {
+            if (inv.payment && !inv.fechamentoId && !inv.ignoredInClosing) {
+              count++;
+              total += this.getInvoiceTotal(inv);
+            }
+          });
+        });
+      });
+      return { count, total };
+    },
+  },
+  watch: {
+    currentView(newVal) {
+      if (newVal === "dashboard") {
+        this.$nextTick(() => {
+          this.$nextTick(() => {
+            this.renderExpenseChart();
+          });
+        });
+      }
+    },
+    selectedClientId(newVal) {
+      if (newVal === null && this.currentView === "dashboard") {
+        this.$nextTick(() => {
+          this.$nextTick(() => {
+            this.renderExpenseChart();
+          });
+        });
+      }
+    },
+    expensesHistory: {
+      deep: true,
+      handler() {
+        if (this.currentView === "dashboard") {
+          this.$nextTick(() => {
+            this.renderExpenseChart();
+          });
+        }
+      }
+    }
+  },
+  methods: {
+    switchView(view) {
+      this.currentView = view;
+      if (view !== 'invoices') {
+        this.selectedInvoiceServiceId = null;
+      }
+      if (view === "formulas" || view === "expenses") {
+        this.selectedClientId = null;
+      }
+      // Sync URL hash — include client ID when on dashboard with a client
+      const newHash = (view === 'dashboard' && this.selectedClientId)
+        ? `#dashboard/${this.selectedClientId}`
+        : `#${view}`;
+      if (window.location.hash !== newHash) {
+        window.location.hash = newHash;
+      }
+      nextTick(() => {
+        this.refreshIcons();
+      });
+    },
+
+    getClientReceitaRecorrente(client) {
+      return client.services.reduce((total, service) => {
+        if (service.type === "recurring" && service.isActive !== false) {
+          return total + this.calculateFinalPrice(service);
+        }
+        return total;
+      }, 0);
+    },
+
+    getClientLucroRecorrente(client) {
+      return client.services.reduce((total, service) => {
+        if (service.type === "recurring" && service.isActive !== false) {
+          return total + this.calculateLucro(service);
+        }
+        return total;
+      }, 0);
+    },
+
+    getClientLucroAjustado(client) {
+      // calculateLucro already includes buffer subtotal, so no need to add separately
+      return client.services.reduce((total, service) => {
+        if (service.type === "recurring" && service.isActive !== false) {
+          return total + this.calculateLucro(service);
+        }
+        return total;
+      }, 0);
+    },
+
+    getClientImpostosRecorrentes(client) {
+      return client.services.reduce((total, service) => {
+        if (service.type === "recurring" && service.isActive !== false) {
+          return total + this.calculateImpostos(service);
+        }
+        return total;
+      }, 0);
+    },
+
+    getClientAReceber(client) {
+      let total = 0;
+      client.services.forEach(service => {
+        if (!service.invoices) return;
+        service.invoices.forEach(inv => {
+          if (inv.status === 'pending' || inv.status === 'overdue') {
+            total += this.getInvoiceTotal(inv);
+          }
+        });
+      });
+      return total;
+    },
+
+    // -- Core Math --
+    calculateItemSubtotal(service, item) {
+      if (item.type === "hourly") {
+        const rate =
+          service.hourlyRate !== undefined
+            ? service.hourlyRate
+            : this.globalParams.hourlyRate;
+        return Number(item.value || 0) * rate;
+      }
+      if (item.type === "buffer") {
+        const targetFinalPrice = Number(item.value || 0);
+        const divisor = this.getDivisor(service);
+
+        const otherCosts = (service.items || [])
+          .filter((i) => i.id !== item.id && i.type !== "buffer")
+          .reduce(
+            (sum, i) => sum + this.calculateItemSubtotal(service, i),
+            0,
+          );
+
+        const requiredSubtotal = targetFinalPrice * divisor - otherCosts;
+        return requiredSubtotal > 0 ? requiredSubtotal : 0;
+      }
+      return Number(item.value || 0);
+    },
+    calculateServiceTotalCosts(service) {
+      if (!service.items) return 0;
+      return service.items.reduce(
+        (sum, item) => sum + this.calculateItemSubtotal(service, item),
+        0,
+      );
+    },
+    getDivisor(service) {
+      const taxMargin =
+        service.taxMargin !== undefined
+          ? service.taxMargin
+          : this.globalParams.taxMargin;
+      const profitMargin =
+        service.profitMargin !== undefined
+          ? service.profitMargin
+          : this.globalParams.profitMargin;
+      const taxMarginDec = taxMargin / 100;
+      const profitMarginDec = profitMargin / 100;
+      return 1 - (taxMarginDec + profitMarginDec);
+    },
+    canAddBuffer(serviceId, currentItemId = null) {
+      if (!this.selectedClient) return false;
+      const service = this.selectedClient.services.find(
+        (s) => s.id === serviceId,
+      );
+      if (!service || !service.items) return false;
+
+      const existingBuffer = service.items.find(
+        (i) => i.type === "buffer",
+      );
+      if (!existingBuffer) return true; // No buffer exists yet
+
+      // If editing the existing buffer item, allow it
+      if (currentItemId && existingBuffer.id === currentItemId)
+        return true;
+
+      return false;
+    },
+    calculateCustosParaPainel(service) {
+      if (!service.items) return 0;
+      // Exclude buffer and BBex items from cost display
+      return service.items
+        .filter((i) => i.type !== "buffer" && !i.isBBEX)
+        .reduce(
+          (sum, item) => sum + this.calculateItemSubtotal(service, item),
+          0,
+        );
+    },
+    calculateFinalPrice(service) {
+      const costs = this.calculateServiceTotalCosts(service);
+      if (costs === 0) return 0;
+
+      const divisor = this.getDivisor(service);
+
+      if (divisor <= 0) return costs; // Prevent bad math but show basic costs instead of R$ 0,00
+      return costs / divisor;
+    },
+    calculateImpostos(service) {
+      if (
+        this.calculateFinalPrice(service) === 0 ||
+        this.getDivisor(service) <= 0
+      )
+        return 0;
+
+      const finalPrice = this.calculateFinalPrice(service);
+      const taxMargin =
+        service.taxMargin !== undefined
+          ? service.taxMargin
+          : this.globalParams.taxMargin;
+
+      return finalPrice * (taxMargin / 100);
+    },
+    calculateLucro(service) {
+      if (
+        this.calculateFinalPrice(service) === 0 ||
+        this.getDivisor(service) <= 0
+      )
+        return 0;
+
+      // Buffer adjustment contributes to profit, on top of markup-based profit
+      const bufferSubtotal = (service.items || [])
+        .filter((i) => i.type === "buffer")
+        .reduce(
+          (sum, i) => sum + this.calculateItemSubtotal(service, i),
+          0,
+        );
+
+      const bbexSubtotal = (service.items || [])
+        .filter((i) => i.isBBEX)
+        .reduce(
+          (sum, i) => sum + this.calculateItemSubtotal(service, i),
+          0,
+        );
+
+      const finalPrice = this.calculateFinalPrice(service);
+      const profitMargin =
+        service.profitMargin !== undefined
+          ? service.profitMargin
+          : this.globalParams.profitMargin;
+
+      return finalPrice * (profitMargin / 100) + bufferSubtotal + bbexSubtotal;
+    },
+
+    // -- Helpers --
+    formatCurrency(value) {
+      return new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(value || 0);
+    },
+    parseBrCurrency(val) {
+      if (!val) return 0;
+      if (typeof val === 'number') return val;
+      let str = String(val).trim();
+      if (str.includes('.') && str.includes(',')) {
+         str = str.replace(/\./g, '').replace(',', '.');
+      } else if (str.includes(',')) {
+         str = str.replace(',', '.');
+      }
+      const num = Number(str);
+      return isNaN(num) ? 0 : num;
+    },
+    formatInputCurrency(statePath) {
+      const keys = statePath.split(".");
+      let obj = this;
+      for (let i = 0; i < keys.length - 1; i++) {
+        obj = obj[keys[i]];
+      }
+      const finalKey = keys[keys.length - 1];
+      if (obj[finalKey] !== null && obj[finalKey] !== "") {
+        const num = this.parseBrCurrency(obj[finalKey]);
+        if (!isNaN(num)) {
+          obj[finalKey] = num.toFixed(2).replace('.', ',');
+        }
+      }
+    },
+    generateId() {
+      return Math.random().toString(36).substring(2, 9);
+    },
+
+    // -- Actions --
+    selectClient(id) {
+      this.selectedClientId = id;
+      const newHash = id ? `#dashboard/${id}` : '#dashboard';
+      if (window.location.hash !== newHash) {
+        window.location.hash = newHash;
+      }
+    },
+    applyRoute() {
+      const hash = window.location.hash.replace('#', '') || 'dashboard';
+      if (hash.startsWith('dashboard/')) {
+        const parts = hash.split('/');
+        const clientId = parts[1];
+        const clientExists = this.clients.find(c => c.id === clientId);
+        if (parts[2] === 'invoices' && parts[3] && clientExists) {
+          const serviceId = parts[3];
+          const serviceExists = clientExists.services.find(s => s.id === serviceId);
+          if (serviceExists) {
+            this.currentView = 'invoices';
+            this.selectedClientId = clientId;
+            this.selectedInvoiceServiceId = serviceId;
+          } else {
+            this.currentView = 'dashboard';
+            this.selectedClientId = clientId;
+            this.selectedInvoiceServiceId = null;
+          }
+        } else {
+          this.currentView = 'dashboard';
+          this.selectedClientId = clientExists ? clientId : null;
+          this.selectedInvoiceServiceId = null;
+        }
+      } else if (['expenses', 'settings', 'formulas', 'dashboard'].includes(hash)) {
+        this.currentView = hash;
+        this.selectedClientId = null;
+        this.selectedInvoiceServiceId = null;
+      } else {
+        this.currentView = 'dashboard';
+        this.selectedClientId = null;
+        this.selectedInvoiceServiceId = null;
+      }
+      nextTick(() => { this.refreshIcons(); });
+    },
+
+    createClient() {
+      if (!this.newClient.name.trim()) return;
+      const id = this.generateId();
+      this.clients.push({
+        id,
+        name: this.newClient.name,
+        description: this.newClient.description,
+        services: [],
+      });
+      this.newClient = { name: "", description: "" };
+      this.showNewClientModal = false;
+      this.selectedClientId = id;
+      this.refreshIcons();
+    },
+
+    openNewServiceModal() {
+      this.newService = {
+        name: "",
+        type: "one-time",
+        isActive: true,
+      };
+      this.showNewServiceModal = true;
+    },
+    createService() {
+      if (!this.newService.name.trim() || !this.selectedClient) return;
+      this.selectedClient.services.push({
+        id: this.generateId(),
+        name: this.newService.name,
+        type: this.newService.type,
+        isActive:
+          this.newService.type === "recurring"
+            ? this.newService.isActive
+            : null,
+        profitMargin: this.globalParams.profitMargin,
+        taxMargin: this.globalParams.taxMargin,
+        hourlyRate: this.globalParams.hourlyRate,
+        isCollapsed: false,
+        items: [],
+        billing: { enabled: false, startDate: "", dayOfMonth: 1, dueDays: 7, lateFeeType: 'percent', lateFeeValue: 2.0, dailyInterestRate: 0.033 },
+        invoices: [],
+      });
+      this.showNewServiceModal = false;
+      this.refreshIcons();
+    },
+
+    openDuplicateServiceModal(service) {
+      this.targetServiceIdForDuplication = service.id;
+      this.duplicateServiceName = service.name + " (Cópia)";
+      this.showDuplicateServiceModal = true;
+    },
+    confirmDuplicateService() {
+      if (
+        !this.duplicateServiceName.trim() ||
+        !this.selectedClient ||
+        !this.targetServiceIdForDuplication
+      )
+        return;
+
+      const originalService = this.selectedClient.services.find(
+        (s) => s.id === this.targetServiceIdForDuplication,
+      );
+      if (originalService) {
+        const duplicatedService = JSON.parse(
+          JSON.stringify(originalService),
+        );
+        duplicatedService.id = this.generateId();
+        duplicatedService.name = this.duplicateServiceName;
+        duplicatedService.isCollapsed = false;
+        // Reset billing and invoices — they are unique per service instance
+        duplicatedService.billing = { enabled: false, startDate: "", dayOfMonth: 1, dueDays: 7, lateFeeType: 'percent', lateFeeValue: 2.0, dailyInterestRate: 0.033 };
+        duplicatedService.invoices = [];
+
+        // Generate new IDs for items
+        if (duplicatedService.items) {
+          duplicatedService.items.forEach((item) => {
+            item.id = this.generateId();
+          });
+        }
+
+        this.selectedClient.services.push(duplicatedService);
+      }
+
+      this.showDuplicateServiceModal = false;
+      this.refreshIcons();
+    },
+
+    openItemModal(serviceId) {
+      this.targetServiceIdForNewItem = serviceId;
+      this.newItem = { name: "", type: "hourly", value: null, isBBEX: false };
+      this.showNewItemModal = true;
+    },
+    createItem() {
+      if (
+        !this.newItem.name.trim() ||
+        !this.targetServiceIdForNewItem ||
+        !this.selectedClient
+      )
+        return;
+      const service = this.selectedClient.services.find(
+        (s) => s.id === this.targetServiceIdForNewItem,
+      );
+      if (service) {
+        service.items.push({
+          id: this.generateId(),
+          name: this.newItem.name,
+          type: this.newItem.type,
+          value: Number(this.newItem.value || 0),
+          isBBEX: !!this.newItem.isBBEX,
+        });
+      }
+      this.showNewItemModal = false;
+      this.refreshIcons();
+    },
+
+    openBufferModal(serviceId) {
+      this.targetServiceIdForNewItem = serviceId;
+      this.newBuffer = { value: null };
+      this.showNewBufferModal = true;
+    },
+    createBuffer() {
+      if (!this.targetServiceIdForNewItem || !this.selectedClient) return;
+      const service = this.selectedClient.services.find(
+        (s) => s.id === this.targetServiceIdForNewItem,
+      );
+      if (service) {
+        service.items.push({
+          id: this.generateId(),
+          name: "Ajuste de Preço",
+          type: "buffer",
+          value: Number(this.newBuffer.value || 0),
+        });
+      }
+      this.showNewBufferModal = false;
+      this.refreshIcons();
+    },
+
+    // -- Delete Confirmation Logic --
+    confirmDeleteClient(client) {
+      this.deleteEntityType = "client";
+      this.deleteTargetEntity = client;
+      this.deleteParentEntityId = null;
+      this.openDeleteModal();
+    },
+    confirmDeleteService(service) {
+      this.deleteEntityType = "service";
+      this.deleteTargetEntity = service;
+      this.deleteParentEntityId = this.selectedClientId;
+      this.openDeleteModal();
+    },
+    confirmDeleteItem(service, item) {
+      this.deleteEntityType = "item";
+      this.deleteTargetEntity = item;
+      this.deleteParentEntityId = service.id;
+      this.openDeleteModal();
+    },
+    confirmDeleteExpense(expense) {
+      this.deleteEntityType = "expense";
+      this.deleteTargetEntity = expense; // We attach the ref to track id, will use dummy name down the line if needed
+      this.deleteParentEntityId = null;
+      this.openDeleteModal();
+    },
+    openDeleteModal() {
+      this.deleteConfirmationInput = "";
+      this.deleteError = false;
+      this.showDeleteModal = true;
+      this.refreshIcons();
+    },
+    closeDeleteModal() {
+      this.showDeleteModal = false;
+      setTimeout(() => {
+        this.deleteEntityType = null;
+        this.deleteTargetEntity = null;
+        this.deleteParentEntityId = null;
+      }, 300); // Wait for transition
+    },
+    executeDelete() {
+      if (!this.isDeleteConfirmed) {
+        this.deleteError = true;
+        return;
+      }
+
+      if (this.deleteEntityType === "client") {
+        this.clients = this.clients.filter(
+          (c) => c.id !== this.deleteTargetEntity.id,
+        );
+        if (this.selectedClientId === this.deleteTargetEntity.id)
+          this.selectedClientId = null;
+      } else if (this.deleteEntityType === "service") {
+        const client = this.clients.find(
+          (c) => c.id === this.deleteParentEntityId,
+        );
+        if (client) {
+          client.services = client.services.filter(
+            (s) => s.id !== this.deleteTargetEntity.id,
+          );
+        }
+      } else if (this.deleteEntityType === "item") {
+        const client = this.clients.find(
+          (c) => c.id === this.selectedClientId,
+        );
+        if (client) {
+          const service = client.services.find(
+            (s) => s.id === this.deleteParentEntityId,
+          );
+          if (service) {
+            service.items = service.items.filter(
+              (i) => i.id !== this.deleteTargetEntity.id,
+            );
+          }
+        }
+      } else if (this.deleteEntityType === "expense") {
+        const deletedId = this.deleteTargetEntity.id;
+        this.expensesHistory = this.expensesHistory.filter(
+          (e) => e.id !== deletedId,
+        );
+        // Unlink any invoices that were tied to this fechamento
+        this.clients.forEach(c => {
+          (c.services || []).forEach(s => {
+            (s.invoices || []).forEach(inv => {
+              if (inv.fechamentoId === deletedId) {
+                delete inv.fechamentoId;
+              }
+            });
+          });
+        });
+      } else if (this.deleteEntityType === "invoice") {
+        const client = this.clients.find(c => c.id === this.selectedClientId);
+        if (client) {
+          const service = client.services.find(s => s.id === this.deleteParentEntityId);
+          if (service) {
+            service.invoices = service.invoices.filter(i => i.id !== this.deleteTargetEntity.id);
+          }
+        }
+      }
+
+      this.closeDeleteModal();
+    },
+
+    // -- Expense Actions --
+    openNewExpenseModal() {
+      this.showMonthPicker = false;
+      this.monthAlreadyExistsError = false;
+      this.editingExpenseId = null;
+      this.newExpense = {
+        month: "",
+        rawMonth: "",
+        faturamento: null,
+        das: null,
+        darf: null,
+        proLaboreBruto: null,
+        custos: null,
+      };
+      this.showNewExpenseModal = true;
+    },
+    openEditExpenseModal(expense) {
+      this.showMonthPicker = false;
+      this.monthAlreadyExistsError = false;
+      this.editingExpenseId = expense.id;
+
+      const [monthStr, year] = expense.month.split(' ');
+      const monthsObj = {'Janeiro': '01', 'Fevereiro': '02', 'Março': '03', 'Abril': '04', 'Maio': '05', 'Junho': '06', 'Julho': '07', 'Agosto': '08', 'Setembro': '09', 'Outubro': '10', 'Novembro': '11', 'Dezembro': '12'};
+      const rawMonthStr = `${year}-${monthsObj[monthStr]}`;
+
+      this.newExpense = {
+        month: expense.month,
+        rawMonth: rawMonthStr,
+        faturamento: expense.faturamento ? expense.faturamento.toFixed(2).replace('.', ',') : null,
+        das: expense.das ? expense.das.toFixed(2).replace('.', ',') : null,
+        darf: expense.darf ? expense.darf.toFixed(2).replace('.', ',') : null,
+        proLaboreBruto: expense.proLaboreBruto ? expense.proLaboreBruto.toFixed(2).replace('.', ',') : null,
+        custos: expense.custos ? expense.custos.toFixed(2).replace('.', ',') : null,
+      };
+      this.showNewExpenseModal = true;
+    },
+    saveNewExpense() {
+      this.monthAlreadyExistsError = false;
+      if (!this.newExpense.rawMonth) return;
+
+      const [year, monthStr] = this.newExpense.rawMonth.split('-');
+      const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      const formattedMonth = `${months[parseInt(monthStr, 10) - 1]} ${year}`;
+
+      // Check for duplicates
+      const isDuplicate = this.expensesHistory.some(e => e.month === formattedMonth && e.id !== this.editingExpenseId);
+      if (isDuplicate) {
+        this.monthAlreadyExistsError = true;
+        return;
+      }
+
+      this.newExpense.month = formattedMonth;
+
+      const faturamento = this.parseBrCurrency(this.newExpense.faturamento);
+      const das = this.parseBrCurrency(this.newExpense.das);
+      const darf = this.parseBrCurrency(this.newExpense.darf);
+      const proLaboreBruto = this.parseBrCurrency(this.newExpense.proLaboreBruto);
+      const custos = this.parseBrCurrency(this.newExpense.custos);
+
+      const proLaboreLiquido = proLaboreBruto - darf;
+      const lucro = faturamento - das - darf - custos - proLaboreLiquido;
+      const aliquotaEfetiva =
+        faturamento > 0 ? ((das + darf) / faturamento) * 100 : 0;
+
+      if (this.editingExpenseId) {
+        const expenseIndex = this.expensesHistory.findIndex(e => e.id === this.editingExpenseId);
+        if (expenseIndex !== -1) {
+          this.expensesHistory[expenseIndex] = {
+            ...this.expensesHistory[expenseIndex],
+            month: this.newExpense.month,
+            faturamento,
+            das,
+            darf,
+            proLaboreBruto,
+            custos,
+            proLaboreLiquido,
+            lucro,
+            aliquotaEfetiva
+          };
+        }
+      } else {
+        const novoFechamentoId = this.generateId();
+        this.expensesHistory.push({
+          id: novoFechamentoId,
+          month: this.newExpense.month,
+          faturamento,
+          das,
+          darf,
+          proLaboreBruto,
+          custos,
+          proLaboreLiquido,
+          lucro,
+          aliquotaEfetiva,
+          timestamp: Date.now(),
+        });
+        // Link all eligible paid invoices to this new fechamento
+        this.clients.forEach(c => {
+          (c.services || []).forEach(s => {
+            (s.invoices || []).forEach(inv => {
+              if (inv.payment && !inv.fechamentoId && !inv.ignoredInClosing) {
+                inv.fechamentoId = novoFechamentoId;
+              }
+            });
+          });
+        });
+      }
+
+      this.showNewExpenseModal = false;
+      this.saveData();
+      this.refreshIcons();
+    },
+
+    // -- Month Picker Actions --
+    openMonthPicker() {
+      if (this.newExpense.rawMonth) {
+        const [y] = this.newExpense.rawMonth.split('-');
+        this.pickerYear = parseInt(y, 10);
+      } else {
+        this.pickerYear = new Date().getFullYear();
+      }
+      this.showMonthPicker = true;
+      this.refreshIcons(); // to render chevron icons in dropdown
+    },
+    selectMonth(monthIndex) {
+      const m = (monthIndex + 1).toString().padStart(2, '0');
+      this.newExpense.rawMonth = `${this.pickerYear}-${m}`;
+      this.showMonthPicker = false;
+    },
+    prevPickerYear() {
+      this.pickerYear--;
+    },
+    nextPickerYear() {
+      this.pickerYear++;
+    },
+    getFormattedDisplayMonth() {
+      if (!this.newExpense.rawMonth) return '';
+      const [y, m] = this.newExpense.rawMonth.split('-');
+      const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      return `${months[parseInt(m, 10) - 1]} ${y}`;
+    },
+
+    // -- Edit Actions --
+    openEditClientModal() {
+      if (this.selectedClient) {
+        this.editClientData = { ...this.selectedClient };
+        this.showEditClientModal = true;
+      }
+    },
+    saveEditClient() {
+      if (!this.editClientData.name.trim()) return;
+      const client = this.clients.find(
+        (c) => c.id === this.editClientData.id,
+      );
+      if (client) {
+        client.name = this.editClientData.name;
+        client.description = this.editClientData.description;
+      }
+      this.showEditClientModal = false;
+      this.refreshIcons();
+    },
+
+    openEditServiceModal(service) {
+      this.editServiceData = { ...service };
+      this.showEditServiceModal = true;
+    },
+    saveEditService() {
+      if (!this.editServiceData.name.trim() || !this.selectedClient)
+        return;
+      const service = this.selectedClient.services.find(
+        (s) => s.id === this.editServiceData.id,
+      );
+      if (service) {
+        service.name = this.editServiceData.name;
+        service.type = this.editServiceData.type;
+        service.isActive =
+          this.editServiceData.type === "recurring"
+            ? this.editServiceData.isActive
+            : null;
+        service.hourlyRate = this.editServiceData.hourlyRate;
+        service.profitMargin = this.editServiceData.profitMargin;
+        service.taxMargin = this.editServiceData.taxMargin;
+      }
+      this.showEditServiceModal = false;
+      this.refreshIcons();
+    },
+
+    openEditItemModal(serviceId, item) {
+      this.editItemServiceId = serviceId;
+      this.editItemData = { ...item };
+      this.showEditItemModal = true;
+    },
+    saveEditItem() {
+      if (
+        !this.editItemData.name.trim() ||
+        !this.editItemServiceId ||
+        !this.selectedClient
+      )
+        return;
+      const service = this.selectedClient.services.find(
+        (s) => s.id === this.editItemServiceId,
+      );
+      if (service) {
+        const item = service.items.find(
+          (i) => i.id === this.editItemData.id,
+        );
+        if (item) {
+          item.name = this.editItemData.name;
+          item.type = this.editItemData.type;
+          item.value = Number(this.editItemData.value || 0);
+          item.isBBEX = !!this.editItemData.isBBEX;
+        }
+      }
+      this.showEditItemModal = false;
+      this.refreshIcons();
+    },
+
+    openEditBufferModal(serviceId, item) {
+      this.editItemServiceId = serviceId;
+      this.editBufferData = { id: item.id, value: item.value };
+      this.showEditBufferModal = true;
+    },
+    saveEditBuffer() {
+      if (!this.editItemServiceId || !this.selectedClient) return;
+      const service = this.selectedClient.services.find(
+        (s) => s.id === this.editItemServiceId,
+      );
+      if (service) {
+        const item = service.items.find(
+          (i) => i.id === this.editBufferData.id,
+        );
+        if (item) {
+          item.value = Number(this.editBufferData.value || 0);
+        }
+      }
+      this.showEditBufferModal = false;
+      this.refreshIcons();
+    },
+
+    saveEditBuffer() {
+      if (!this.editItemServiceId || !this.selectedClient) return;
+      const service = this.selectedClient.services.find(
+        (s) => s.id === this.editItemServiceId,
+      );
+      if (service) {
+        const item = service.items.find(
+          (i) => i.id === this.editBufferData.id,
+        );
+        if (item) {
+          item.value = Number(this.editBufferData.value || 0);
+        }
+      }
+      this.showEditBufferModal = false;
+      this.refreshIcons();
+    },
+
+    // -- Invoice / Billing --
+    formatDate(dateStr) {
+      if (!dateStr) return '-';
+      const [y, m, d] = dateStr.split('-');
+      return `${d}/${m}/${y}`;
+    },
+    formatPeriod(period) {
+      if (!period) return '-';
+      if (period === 'one-time') return 'Pagamento Único';
+      const [y, m] = period.split('-');
+      const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      return `${months[parseInt(m, 10) - 1]} ${y}`;
+    },
+    addDays(dateStr, days) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + Number(days));
+      return d.toISOString().substring(0, 10);
+    },
+    daysInMonth(year, month) {
+      return new Date(year, month, 0).getDate();
+    },
+    getInvoiceTotal(invoice) {
+      const carryFee = invoice.carryOver
+        ? (Number(invoice.carryOver.lateFee || 0) + Number(invoice.carryOver.interest || 0))
+        : 0;
+      return Number(invoice.baseAmount || 0) + carryFee;
+    },
+    getServiceInvoiceSummary(service) {
+      if (!service || !service.invoices) return { paid: 0, pending: 0, overdue: 0, totalPaid: 0, totalPending: 0, totalOverdue: 0 };
+      const result = { paid: 0, pending: 0, overdue: 0, totalPaid: 0, totalPending: 0, totalOverdue: 0 };
+      service.invoices.forEach(inv => {
+        const total = this.getInvoiceTotal(inv);
+        if (inv.status === 'paid') {
+          result.paid++;
+          result.totalPaid += inv.payment ? Number(inv.payment.paidAmount || 0) : total;
+        } else if (inv.status === 'pending') {
+          result.pending++;
+          result.totalPending += total;
+        } else if (inv.status === 'overdue') {
+          result.overdue++;
+          result.totalOverdue += total;
+        }
+      });
+      return result;
+    },
+    computeAllInvoices() {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayStr = today.toISOString().substring(0, 10);
+      this.clients.forEach(client => {
+        client.services.forEach(service => {
+          if (!service.billing || !service.billing.enabled || !service.billing.startDate) return;
+          if (!service.invoices) service.invoices = [];
+          const billing = service.billing;
+
+          if (service.type === 'one-time') {
+            const existing = service.invoices.find(inv => inv.period === 'one-time');
+            if (!existing) {
+              const dueDate = this.addDays(billing.startDate, billing.dueDays || 7);
+              service.invoices.push({
+                id: this.generateId(),
+                period: 'one-time',
+                issueDate: billing.startDate,
+                dueDate: dueDate,
+                baseAmount: this.calculateFinalPrice(service),
+                status: 'pending',
+                ignoredInClosing: false,
+              });
+            }
+          } else if (service.type === 'recurring') {
+            const startDate = new Date(billing.startDate + 'T00:00:00');
+            let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+            while (true) {
+              const year = cursor.getFullYear();
+              const monthNum = cursor.getMonth() + 1;
+              const month = monthNum.toString().padStart(2, '0');
+              const day = Math.min(billing.dayOfMonth || 1, this.daysInMonth(year, monthNum));
+              const issueDate = `${year}-${month}-${day.toString().padStart(2, '0')}`;
+              // Only create invoices whose issue date has already been reached
+              if (issueDate > todayStr) break;
+              const period = `${year}-${month}`;
+              const existing = service.invoices.find(inv => inv.period === period);
+              if (!existing) {
+                const dueDate = this.addDays(issueDate, billing.dueDays || 7);
+                service.invoices.push({
+                  id: this.generateId(),
+                  period: period,
+                  issueDate: issueDate,
+                  dueDate: dueDate,
+                  baseAmount: this.calculateFinalPrice(service),
+                  status: 'pending',
+                  ignoredInClosing: false,
+                });
+              }
+              cursor = new Date(year, cursor.getMonth() + 1, 1);
+            }
+          }
+
+          // Sort ascending by period
+          const periodKey = inv => inv.period === 'one-time' ? '0000-00' : inv.period;
+          service.invoices.sort((a, b) => periodKey(a).localeCompare(periodKey(b)));
+
+          // Recompute status and carry-over
+          service.invoices.forEach((inv, idx) => {
+            if (inv.payment) {
+              inv.status = 'paid';
+            } else if (inv.dueDate < todayStr) {
+              inv.status = 'overdue';
+            } else {
+              inv.status = 'pending';
+            }
+            // Inject carry-over into next invoice when this one is overdue
+            if (inv.status === 'overdue' && idx < service.invoices.length - 1) {
+              const nextInv = service.invoices[idx + 1];
+              if (!nextInv.carryOver) {
+                const dueDateObj = new Date(inv.dueDate + 'T00:00:00');
+                const daysLate = Math.max(0, Math.floor((today - dueDateObj) / (1000 * 60 * 60 * 24)));
+                let lateFeeAmt = 0;
+                if (billing.lateFeeType === 'percent') {
+                  lateFeeAmt = (Number(billing.lateFeeValue || 0) / 100) * Number(inv.baseAmount || 0);
+                } else {
+                  lateFeeAmt = Number(billing.lateFeeValue || 0);
+                }
+                const interest = (Number(billing.dailyInterestRate || 0) / 100) * daysLate * Number(inv.baseAmount || 0);
+                nextInv.carryOver = {
+                  lateFee: lateFeeAmt,
+                  interest: interest,
+                  fromPeriod: inv.period,
+                  description: `Encargos de ${this.formatPeriod(inv.period)}: multa ${this.formatCurrency(lateFeeAmt)} + juros ${this.formatCurrency(interest)} (${daysLate} dia(s) de atraso)`,
+                };
+              }
+            }
+          });
+        });
+      });
+    },
+    openClientInvoiceModal(service) {
+      this.clientInvoiceServiceId = service.id;
+      this.showClientInvoiceModal = true;
+      this.clientInvoiceCopyStatus = false;
+      this.refreshIcons();
+    },
+    closeClientInvoiceModal() {
+      this.showClientInvoiceModal = false;
+      this.clientInvoiceServiceId = null;
+      this.clientInvoiceCopyStatus = false;
+      if (this.clientInvoiceCopyTimeout) {
+        clearTimeout(this.clientInvoiceCopyTimeout);
+        this.clientInvoiceCopyTimeout = null;
+      }
+    },
+    copyClientInvoiceTable() {
+      const breakdown = this.clientInvoiceBreakdown;
+      if (!breakdown.items.length) return;
+
+      const money = (value) => value.toFixed(2).replace(".", ",");
+      const rows = [
+        ["Item", "Valor (R$)"],
+        ...breakdown.items.map((item) => [item.name, money(item.value)]),
+        ["Total", money(breakdown.total)],
+      ];
+      const tsv = rows.map((row) => row.join("\t")).join("\n");
+
+      const escapeHtml = (value) =>
+        String(value).replace(
+          /[&<>"']/g,
+          (char) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[char],
+        );
+      const htmlRows = rows
+        .map(
+          (row) =>
+            `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`,
+        )
+        .join("");
+      const html = `<table border="1" cellspacing="0" cellpadding="4">${htmlRows}</table>`;
+
+      const showCopied = () => {
+        this.clientInvoiceCopyStatus = true;
+        if (this.clientInvoiceCopyTimeout)
+          clearTimeout(this.clientInvoiceCopyTimeout);
+        this.clientInvoiceCopyTimeout = setTimeout(() => {
+          this.clientInvoiceCopyStatus = false;
+          this.clientInvoiceCopyTimeout = null;
+        }, 2500);
+      };
+
+      const fallbackCopy = () => {
+        const el = document.createElement("textarea");
+        el.value = tsv;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand("copy");
+        document.body.removeChild(el);
+        showCopied();
+      };
+
+      if (navigator.clipboard && window.ClipboardItem) {
+        navigator.clipboard
+          .write([
+            new window.ClipboardItem({
+              "text/plain": new Blob([tsv], { type: "text/plain" }),
+              "text/html": new Blob([html], { type: "text/html" }),
+            }),
+          ])
+          .then(showCopied)
+          .catch((err) => {
+            console.error("Erro ao copiar tabela:", err);
+            fallbackCopy();
+          });
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(tsv)
+          .then(showCopied)
+          .catch(() => fallbackCopy());
+      } else {
+        fallbackCopy();
+      }
+    },
+    openInvoiceView(serviceId) {
+      if (!this.selectedClientId) return;
+      this.selectedInvoiceServiceId = serviceId;
+      this.currentView = 'invoices';
+      const newHash = `#dashboard/${this.selectedClientId}/invoices/${serviceId}`;
+      if (window.location.hash !== newHash) window.location.hash = newHash;
+      this.computeAllInvoices();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    openBillingSettingsModal() {
+      const service = this.selectedInvoiceService;
+      if (!service) return;
+      const b = service.billing || {};
+      this.billingSettingsForm = {
+        enabled: !!b.enabled,
+        startDate: b.startDate || '',
+        dayOfMonth: b.dayOfMonth || 1,
+        dueDays: b.dueDays || 7,
+        lateFeeType: b.lateFeeType || 'percent',
+        lateFeeValue: b.lateFeeValue !== undefined ? b.lateFeeValue : 2.0,
+        dailyInterestRate: b.dailyInterestRate !== undefined ? b.dailyInterestRate : 0.033,
+      };
+      this.showBillingSettingsModal = true;
+    },
+    saveBillingSettings() {
+      const service = this.selectedInvoiceService;
+      if (!service) return;
+      if (this.billingSettingsForm.enabled && !this.billingSettingsForm.startDate) return;
+      service.billing = {
+        enabled: this.billingSettingsForm.enabled,
+        startDate: this.billingSettingsForm.startDate,
+        dayOfMonth: Number(this.billingSettingsForm.dayOfMonth) || 1,
+        dueDays: Number(this.billingSettingsForm.dueDays) || 7,
+        lateFeeType: this.billingSettingsForm.lateFeeType,
+        lateFeeValue: Number(this.billingSettingsForm.lateFeeValue) || 0,
+        dailyInterestRate: Number(this.billingSettingsForm.dailyInterestRate) || 0,
+      };
+      this.computeAllInvoices();
+      this.showBillingSettingsModal = false;
+      this.saveData();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    openMarkPaidModal(invoiceId) {
+      const service = this.selectedInvoiceService;
+      if (!service) return;
+      const inv = service.invoices.find(i => i.id === invoiceId);
+      if (!inv) return;
+      this.markPaidInvoiceId = invoiceId;
+      const today = new Date().toISOString().substring(0, 10);
+      const defaultAmount = this.getInvoiceTotal(inv);
+      this.markPaidForm = {
+        date: today,
+        paidAmount: defaultAmount.toFixed(2).replace('.', ','),
+        notes: '',
+        receiptBase64: null,
+        receiptName: null,
+        receiptMimeType: null,
+        showProportional: false,
+        proportionalDays: null,
+        proportionalTotal: null,
+      };
+      this.showMarkPaidModal = true;
+    },
+    recalcProportionalAmount() {
+      const service = this.selectedInvoiceService;
+      if (!service) return;
+      const inv = service.invoices.find(i => i.id === this.markPaidInvoiceId);
+      if (!inv) return;
+      const days = Number(this.markPaidForm.proportionalDays || 0);
+      const total = Number(this.markPaidForm.proportionalTotal || 0);
+      if (days > 0 && total > 0) {
+        const proportional = (Number(inv.baseAmount || 0) / total) * days;
+        this.markPaidForm.paidAmount = proportional.toFixed(2).replace('.', ',');
+      }
+    },
+    async handleReceiptUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        this.markPaidForm.receiptBase64 = e.target.result.split(',')[1];
+        this.markPaidForm.receiptName = file.name;
+        this.markPaidForm.receiptMimeType = file.type;
+      };
+      reader.readAsDataURL(file);
+    },
+    async saveMarkPaid() {
+      const service = this.selectedInvoiceService;
+      if (!service) return;
+      const inv = service.invoices.find(i => i.id === this.markPaidInvoiceId);
+      if (!inv) return;
+      const paidAmount = this.parseBrCurrency(this.markPaidForm.paidAmount);
+      // Save receipt blob to its own subcollection document (avoids 1MB limit on main doc)
+      if (this.markPaidForm.receiptBase64 && this.userUid) {
+        await setDoc(doc(db, "users", this.userUid, "receipts", inv.id), {
+          base64: this.markPaidForm.receiptBase64,
+          mimeType: this.markPaidForm.receiptMimeType || '',
+          name: this.markPaidForm.receiptName || 'nota-fiscal',
+        });
+      }
+      inv.payment = {
+        date: this.markPaidForm.date,
+        paidAmount: paidAmount,
+        notes: this.markPaidForm.notes,
+        receiptName: this.markPaidForm.receiptName || null,
+        receiptMimeType: this.markPaidForm.receiptMimeType || null,
+      };
+      inv.status = 'paid';
+      this.computeAllInvoices();
+      this.showMarkPaidModal = false;
+      this.saveData();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    openInvoiceDetailModal(invoice) {
+      this.detailInvoice = invoice;
+      this.showInvoiceDetailModal = true;
+    },
+    closeInvoiceDetailModal() {
+      this.showInvoiceDetailModal = false;
+      setTimeout(() => { this.detailInvoice = null; }, 300);
+    },
+    async undoMarkPaid() {
+      const service = this.selectedInvoiceService;
+      if (!service || !this.detailInvoice) return;
+      const inv = service.invoices.find(i => i.id === this.detailInvoice.id);
+      if (!inv) return;
+      // Delete receipt from subcollection if one was attached
+      if (inv.payment?.receiptName && this.userUid) {
+        try {
+          await deleteDoc(doc(db, "users", this.userUid, "receipts", inv.id));
+        } catch (e) {
+          console.error('Erro ao deletar recibo da subcoleção', e);
+        }
+      }
+      delete inv.payment;
+      this.computeAllInvoices();
+      this.closeInvoiceDetailModal();
+      this.saveData();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    async downloadReceipt(invoice) {
+      if (!invoice.payment || !invoice.payment.receiptName) return;
+      this.receiptDownloading = true;
+      try {
+        const snap = await getDoc(doc(db, "users", this.userUid, "receipts", invoice.id));
+        if (!snap.exists()) {
+          alert('Recibo não encontrado no servidor.');
+          return;
+        }
+        const { base64, mimeType, name } = snap.data();
+        const a = document.createElement('a');
+        a.href = `data:${mimeType};base64,${base64}`;
+        a.download = name || 'nota-fiscal';
+        a.click();
+      } catch (e) {
+        console.error('Erro ao baixar recibo', e);
+        alert('Erro ao baixar o recibo.');
+      } finally {
+        this.receiptDownloading = false;
+      }
+    },
+    openEditInvoiceModal(invoice) {
+      this.editInvoiceId = invoice.id;
+      this.editInvoiceServiceId = this.selectedInvoiceServiceId;
+      this.editInvoiceForm = {
+        issueDate: invoice.issueDate || '',
+        dueDate: invoice.dueDate || '',
+        baseAmount: Number(invoice.baseAmount || 0).toFixed(2).replace('.', ','),
+        hasCarryOver: !!invoice.carryOver,
+        carryOverLateFee: invoice.carryOver ? String(Number(invoice.carryOver.lateFee || 0).toFixed(2)).replace('.', ',') : '',
+        carryOverInterest: invoice.carryOver ? String(Number(invoice.carryOver.interest || 0).toFixed(2)).replace('.', ',') : '',
+        carryOverFromPeriod: invoice.carryOver ? invoice.carryOver.fromPeriod : '',
+      };
+      this.showEditInvoiceModal = true;
+    },
+    saveEditInvoice() {
+      if (!this.selectedClientId) return;
+      const client = this.clients.find(c => c.id === this.selectedClientId);
+      if (!client) return;
+      const service = client.services.find(s => s.id === this.editInvoiceServiceId);
+      if (!service) return;
+      const inv = service.invoices.find(i => i.id === this.editInvoiceId);
+      if (!inv) return;
+      inv.issueDate = this.editInvoiceForm.issueDate;
+      inv.dueDate = this.editInvoiceForm.dueDate;
+      inv.baseAmount = this.parseBrCurrency(this.editInvoiceForm.baseAmount);
+      if (this.editInvoiceForm.hasCarryOver) {
+        const lateFee = this.parseBrCurrency(this.editInvoiceForm.carryOverLateFee);
+        const interest = this.parseBrCurrency(this.editInvoiceForm.carryOverInterest);
+        inv.carryOver = {
+          lateFee,
+          interest,
+          fromPeriod: this.editInvoiceForm.carryOverFromPeriod,
+          description: `Encargos de ${this.formatPeriod(this.editInvoiceForm.carryOverFromPeriod)}: multa ${this.formatCurrency(lateFee)} + juros ${this.formatCurrency(interest)}`,
+        };
+      } else {
+        delete inv.carryOver;
+      }
+      // Recompute status for this invoice only
+      const todayStr = new Date().toISOString().substring(0, 10);
+      if (!inv.payment) {
+        inv.status = inv.dueDate < todayStr ? 'overdue' : 'pending';
+      }
+      this.showEditInvoiceModal = false;
+      this.saveData();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    confirmDeleteInvoice(invoice) {
+      this.deleteEntityType = 'invoice';
+      this.deleteTargetEntity = invoice;
+      this.deleteParentEntityId = this.selectedInvoiceServiceId;
+      this.openDeleteModal();
+    },
+    toggleInvoiceIgnored(inv) {
+      inv.ignoredInClosing = !inv.ignoredInClosing;
+      this.saveData();
+      nextTick(() => { this.refreshIcons(); });
+    },
+    openPixModal(invoice) {
+      this.pixInvoiceId = invoice.id;
+      this.pixModalForm = {
+        code: invoice.pixCode || '',
+        qrCodeDataUrl: null,
+      };
+      this.pixCopyStatus = null;
+      this.pixSaveSuccess = false;
+      if (this.pixSaveTimeout) clearTimeout(this.pixSaveTimeout);
+      this.showPixModal = true;
+      if (invoice.pixCode && invoice.pixCode.trim()) {
+        nextTick(() => { this.generatePixQrCode(); });
+      }
+    },
+    savePixCode() {
+      if (!this.selectedInvoiceService || !this.pixInvoiceId || !this.isPixCodeUnsaved) return;
+      const inv = (this.selectedInvoiceService.invoices || []).find(i => i.id === this.pixInvoiceId);
+      if (!inv) return;
+      inv.pixCode = this.pixModalForm.code.trim();
+      this.saveData();
+      this.pixSaveSuccess = true;
+      if (this.pixSaveTimeout) clearTimeout(this.pixSaveTimeout);
+      this.pixSaveTimeout = setTimeout(() => {
+        this.pixSaveSuccess = false;
+      }, 5000);
+      nextTick(() => { this.refreshIcons(); });
+    },
+    generatePixQrCode() {
+      const code = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
+      if (!code) {
+        this.pixModalForm.qrCodeDataUrl = null;
+        return;
+      }
+      const self = this;
+      const setQrUrl = (url) => {
+        self.pixModalForm.qrCodeDataUrl = url;
+        nextTick(() => { self.refreshIcons(); });
+      };
+
+      if (window.QRCode && typeof window.QRCode.toDataURL === 'function') {
+        try {
+          window.QRCode.toDataURL(code, { width: 300, margin: 2 }, function(err, url) {
+            if (!err && url) {
+              setQrUrl(url);
+            } else {
+              window.QRCode.toDataURL(code, { width: 300, margin: 2 })
+                .then(resUrl => setQrUrl(resUrl))
+                .catch(e => console.error('toDataURL promise error:', e));
+            }
+          });
+        } catch (e) {
+          console.error('QRCode.toDataURL failed:', e);
+        }
+      } else if (window.QRCode && typeof window.QRCode === 'function') {
+        try {
+          const tempDiv = document.createElement('div');
+          new window.QRCode(tempDiv, { text: code, width: 300, height: 300 });
+          setTimeout(() => {
+            const img = tempDiv.querySelector('img');
+            const canvas = tempDiv.querySelector('canvas');
+            if (img && img.src) setQrUrl(img.src);
+            else if (canvas) setQrUrl(canvas.toDataURL('image/png'));
+          }, 100);
+        } catch (e) {
+          console.error('new QRCode failed:', e);
+        }
+      } else {
+        setQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(code)}`);
+      }
+    },
+    copyPixCodeText() {
+      const code = this.pixModalForm.code ? this.pixModalForm.code.trim() : '';
+      if (!code) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = code;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      this.pixCopyStatus = 'code';
+      setTimeout(() => { this.pixCopyStatus = null; }, 2500);
+    },
+    async copyPixQrCodeImage() {
+      if (!this.pixModalForm.qrCodeDataUrl) return;
+      try {
+        const res = await fetch(this.pixModalForm.qrCodeDataUrl);
+        const blob = await res.blob();
+        if (navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': blob })
+          ]);
+          this.pixCopyStatus = 'image';
+          setTimeout(() => { this.pixCopyStatus = null; }, 2500);
+        } else {
+          alert('O seu navegador não suporta cópia direta de imagem. Você pode clicar com o botão direito na imagem e selecionar "Copiar Imagem".');
+        }
+      } catch (err) {
+        console.error('Erro ao copiar imagem do QR Code:', err);
+        alert('Não foi possível copiar a imagem diretamente. Você pode clicar com o botão direito na imagem do QR Code e selecionar "Copiar Imagem".');
+      }
+    },
+
+    // -- Auth --
+    async login() {
+      this.loginError = "";
+      this.isLoggingIn = true;
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          this.loginForm.email,
+          this.loginForm.password,
+        );
+      } catch (err) {
+        console.error("Login failed:", err);
+        this.loginError = "Email ou senha incorretos.";
+      } finally {
+        this.isLoggingIn = false;
+      }
+    },
+    async logout() {
+      await signOut(auth);
+    },
+
+    // -- Persistence --
+    saveData() {
+      if (!this.isAuthenticated || !this.userUid) return;
+
+      this.syncStatus = "syncing";
+
+      if (this.syncTimeout) {
+        clearTimeout(this.syncTimeout);
+      }
+
+      this.syncTimeout = setTimeout(async () => {
+        const data = {
+          globalParams: this.globalParams,
+          clients: this.clients,
+          expensesHistory: this.expensesHistory,
+          isDark: this.isDark,
+        };
+        try {
+          await setDoc(doc(db, "users", this.userUid), data);
+          this.syncStatus = "synced";
+        } catch (error) {
+          console.error("Failed to save to Firestore:", error);
+          this.syncStatus = "error";
+        }
+      }, 1000);
+    },
+    async loadData() {
+      if (!this.userUid) return;
+
+      try {
+        const docSnap = await getDoc(doc(db, "users", this.userUid));
+        if (docSnap.exists()) {
+          const parsed = docSnap.data();
+          if (parsed.isDark !== undefined) this.isDark = parsed.isDark;
+          if (parsed.globalParams)
+            this.globalParams = {
+              ...this.globalParams,
+              ...parsed.globalParams,
+            };
+          if (parsed.clients) {
+            // MIGRATION: Fix margins for pre-existing services
+            parsed.clients.forEach((c) => {
+              if (c.services) {
+                c.services.forEach((s) => {
+                  if (s.profitMargin === undefined)
+                    s.profitMargin = this.globalParams.profitMargin;
+                  if (s.taxMargin === undefined)
+                    s.taxMargin = this.globalParams.taxMargin;
+                  if (s.hourlyRate === undefined)
+                    s.hourlyRate = this.globalParams.hourlyRate;
+                  if (s.isCollapsed === undefined) s.isCollapsed = false;
+                  if (s.type === "recurring" && s.isActive === undefined)
+                    s.isActive = true;
+                  // MIGRATION: billing/invoices defaults
+                  if (!s.billing) {
+                    s.billing = { enabled: false, startDate: "", dayOfMonth: 1, dueDays: 7, lateFeeType: 'percent', lateFeeValue: 2.0, dailyInterestRate: 0.033 };
+                  }
+                  if (!s.invoices) {
+                    s.invoices = [];
+                  }
+                  // MIGRATION: paid field → invoice
+                  if (s.paid === true && s.invoices.length === 0 && !s.billing.enabled) {
+                    const today = new Date().toISOString().substring(0, 10);
+                    const fp = this.calculateFinalPrice(s);
+                    s.billing.enabled = true;
+                    s.billing.startDate = today;
+                    s.invoices.push({
+                      id: this.generateId(),
+                      period: 'one-time',
+                      issueDate: today,
+                      dueDate: today,
+                      baseAmount: fp,
+                      status: 'paid',
+                      payment: {
+                        date: today,
+                        paidAmount: fp,
+                        notes: 'Migrado do campo "pago"',
+                        receiptBase64: null,
+                        receiptName: null,
+                        receiptMimeType: null,
+                      }
+                    });
+                  }
+                  delete s.paid;
+                });
+              }
+            });
+            this.clients = parsed.clients;
+            // MIGRATION: Mark all pre-existing invoices (no fechamentoId, no ignoredInClosing set) as ignored in closing
+            let migrationNeedsSave = false;
+            this.clients.forEach(c => {
+              (c.services || []).forEach(s => {
+                (s.invoices || []).forEach(inv => {
+                  if (inv.ignoredInClosing === undefined) {
+                    inv.ignoredInClosing = true;
+                    migrationNeedsSave = true;
+                  }
+                });
+              });
+            });
+            // MIGRATION: Move receiptBase64 out of main document into receipts subcollection
+            this.clients.forEach(c => {
+              (c.services || []).forEach(s => {
+                (s.invoices || []).forEach(inv => {
+                  if (inv.payment && inv.payment.receiptBase64) {
+                    // Write to subcollection (fire-and-forget; main doc cleaned by saveData below)
+                    setDoc(doc(db, "users", this.userUid, "receipts", inv.id), {
+                      base64: inv.payment.receiptBase64,
+                      mimeType: inv.payment.receiptMimeType || '',
+                      name: inv.payment.receiptName || 'nota-fiscal',
+                    }).catch(e => console.error('Erro ao migrar recibo', inv.id, e));
+                    delete inv.payment.receiptBase64;
+                    migrationNeedsSave = true;
+                  }
+                });
+              });
+            });
+            // Compute invoice statuses after loading and migration
+            this.computeAllInvoices();
+            if (migrationNeedsSave) this.saveData();
+          }
+          if (parsed.expensesHistory) {
+            this.expensesHistory = parsed.expensesHistory;
+          }
+        }
+      } catch (e) {
+        console.error("Failed to read from Firestore", e);
+      }
+    },
+    renderExpenseChart() {
+      this.$nextTick(() => {
+        const canvas = document.getElementById("expenseEvolutionChart");
+        if (!canvas) return;
+
+        const ctx = canvas.getContext("2d");
+
+        if (this.expenseChartInstance) {
+          this.expenseChartInstance.destroy();
+          this.expenseChartInstance = null;
+        }
+
+        // Slice the sorted data based on period (newest to oldest), then reverse to show oldest to newest on the plot
+        const dataSlice = this.sortedExpensesHistory.slice(0, this.expenseChartPeriod).reverse();
+
+        const labels = dataSlice.map(e => e.month.substring(0, 3) + e.month.substring(e.month.indexOf(' ')));
+        const faturamentoData = dataSlice.map(e => e.faturamento);
+        const impostosData = dataSlice.map(e => e.das + e.darf);
+        const custosData = dataSlice.map(e => e.custos);
+        const lucroData = dataSlice.map(e => e.proLaboreLiquido + e.lucro);
+
+        Chart.defaults.color = this.isDark ? '#94a3b8' : '#64748b';
+      Chart.defaults.font.family = "'Inter', sans-serif";
+
+      this.expenseChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Faturamento',
+              data: faturamentoData,
+              borderColor: '#3b82f6', // blue-500
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              tension: 0.4
+            },
+            {
+              label: 'Impostos',
+              data: impostosData,
+              borderColor: '#e11d48', // rose-600
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              tension: 0.4
+            },
+            {
+              label: 'Custos',
+              data: custosData,
+              borderColor: '#f59e0b', // amber-500
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              borderDash: [5, 5],
+              tension: 0.4
+            },
+            {
+              label: 'Lucro Líquido',
+              data: lucroData,
+              borderColor: '#4f46e5', // indigo-600
+              backgroundColor: 'transparent',
+              borderWidth: 3,
+              tension: 0.4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  let label = context.dataset.label || '';
+                  if (label) label += ': ';
+                  if (context.parsed.y !== null) {
+                    label += new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(context.parsed.y);
+                  }
+                  return label;
+                }
+              }
+            },
+            legend: {
+              position: 'bottom',
+              labels: {
+                usePointStyle: true,
+                padding: 20
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: (value) => {
+                  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
+                }
+              },
+              grid: {
+                color: this.isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          }
+        }
+      });
+
+
+      });
+    },
+    refreshIcons() {
+      nextTick(() => {
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      });
+    },
+  },
+  mounted() {
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        this.userUid = user.uid;
+        this.userEmail = user.email;
+        this.isAuthenticated = true;
+        await this.loadData();
+        document.documentElement.className = this.isDark ? "dark" : "";
+        // Restore view from URL hash after data is available
+        this.applyRoute();
+      } else {
+        this.isAuthenticated = false;
+        this.userUid = null;
+        this.userEmail = "";
+        this.clients = [];
+      }
+      this.isInitializing = false;
+      this.$nextTick(() => {
+        if (this.currentView === "dashboard") {
+          this.renderExpenseChart();
+        }
+      });
+      this.refreshIcons();
+    });
+
+    // Handle browser back/forward navigation
+    window.addEventListener('hashchange', () => {
+      this.applyRoute();
+    });
+  },
+  watch: {
+    isDark(val) {
+      document.documentElement.className = val ? "dark" : "";
+      this.saveData();
+    },
+    globalParams: {
+      deep: true,
+      handler() {
+        this.saveData();
+      },
+    },
+    clients: {
+      deep: true,
+      handler() {
+        this.saveData();
+      },
+    },
+    expensesHistory: {
+      deep: true,
+      handler() {
+        this.saveData();
+      },
+    },
+    showNewClientModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showNewServiceModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showNewItemModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showNewExpenseModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showMonthPicker(val) {
+      if (val) this.refreshIcons();
+    },
+    showEditClientModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showEditServiceModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showEditItemModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showBillingSettingsModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showMarkPaidModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showEditInvoiceModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showInvoiceDetailModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showPixModal(val) {
+      if (val) this.refreshIcons();
+    },
+    currentView() {
+      this.isMobileMenuOpen = false;
+    },
+    selectedClientId() {
+      this.isMobileMenuOpen = false;
+      this.refreshIcons();
+    },
+  },
+});
+
+app.mount("#app");
+
+// Initial icons
+if (window.lucide) {
+  window.lucide.createIcons();
+}

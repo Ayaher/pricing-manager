@@ -1,0 +1,91 @@
+/* BBEX — estilos customizados */
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Hide scrollbar for specific elements */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+[v-cloak] {
+  display: none;
+}
+
+/* Full-height layout that follows the mobile browser viewport */
+@supports (height: 100dvh) {
+  html,
+  body {
+    height: 100dvh !important;
+  }
+}
+
+/* Horizontal rubber-banding is unwanted in a fixed app shell */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+/* Shared mobile refinements */
+@media (max-width: 1023.98px) {
+  .app-header {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0.75rem 1rem !important;
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+
+  .app-header > div {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .view-pad {
+    padding: 1rem !important;
+  }
+
+  .modal-root {
+    padding: 0.75rem !important;
+  }
+
+  .modal-panel {
+    max-width: 100% !important;
+    max-height: calc(100dvh - 1.5rem) !important;
+    overflow-y: auto !important;
+  }
+}

@@ -9,8 +9,9 @@ This document provides a comprehensive technical overview of the BBEX Single Pag
 **BBEX** is a standalone Single Page Application for service pricing, client management, recurring billing/invoicing tracking, and business expense (CNPJ) closing analytics.
 
 ### Key Characteristics:
-* **Single-File Co-location**: The entire application (HTML structure, CSS, reactive state, business logic, math calculations, and Firebase persistence) is co-located in one single file: [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html).
-* **No Build Step / Zero Tooling Setup**: Runs directly in the browser via CDN script tags (Vue 3 ESM, Tailwind CSS, Chart.js, Lucide Icons, Firebase v10 SDK).
+* **Split by responsibility**: The Vue in-DOM template lives in [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html), custom styles in [`css/styles.css`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/css/styles.css), the Tailwind Play CDN config in [`js/tailwind.config.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/tailwind.config.js), and reactive state/business logic/Firebase persistence in [`js/app.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/app.js).
+* **No Build Step / Zero Tooling Setup**: Runs directly in the browser via CDN script tags (Vue 3 ESM, Tailwind CSS, Chart.js, Lucide Icons, Firebase v10 SDK). All local assets use relative paths, so the app works unchanged on GitHub Pages (including project subpaths like `/repo/`).
+* **Mobile-first shell**: The sidebar becomes an off-canvas drawer below `1024px` (`isMobileMenuOpen`), with a compact top bar and shared responsive utility classes described in §8.4.
 * **Self-Contained Reactive Architecture**: Powered by Vue 3 Global Build (`createApp`) with reactive data, computed properties, watchers, and methods.
 
 ---
@@ -32,10 +33,17 @@ This document provides a comprehensive technical overview of the BBEX Single Pag
 
 ```text
 markup-por-dentro/
-├── index.html          # Core single-file application (HTML + CSS + Vue 3 JS + Firebase)
-├── favicon.svg         # Application icon
-└── ARCHITECTURE.md     # Architectural guide for LLMs & developers (this document)
+├── index.html              # HTML shell + Vue in-DOM template (all views and modals)
+├── css/
+│   └── styles.css          # Custom CSS (scrollbars, transitions) + responsive helpers
+├── js/
+│   ├── tailwind.config.js  # Tailwind Play CDN config (loaded after the CDN script)
+│   └── app.js              # Vue app (data, computed, watch, methods) + Firebase integration
+├── favicon.svg             # Application icon
+└── ARCHITECTURE.md         # Architectural guide for LLMs & developers (this document)
 ```
+
+**Load order in `<head>` (important)**: Tailwind CDN script → `js/tailwind.config.js` → other CDN libs → `css/styles.css`. Vue itself is the global build, and `js/app.js` is a native ES module loaded at the end of `<body>` (`type="module"` is deferred, so `#app` already exists when it runs). Keep the Tailwind config as a classic (non-module) script *after* the CDN script, otherwise `tailwind` is undefined.
 
 ---
 
@@ -255,7 +263,7 @@ refreshIcons() {
 
 ## 8. Development Guidelines & Checklist for LLMs
 
-When introducing new features or refactoring code in [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html), follow these mandatory rules:
+When introducing new features or refactoring this app, follow these mandatory rules. Put markup in [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html), custom CSS in [`css/styles.css`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/css/styles.css) and any JS in [`js/app.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/app.js) — never reintroduce inline `<style>` or application logic in the HTML.
 
 ### 8.1 Modifying Vue Template vs State
 1. **DOM Elements & Modals**: Place modal HTML in the main `<template v-else>` block inside `<div id="app">`. Controlled by boolean state variables (e.g., `showMyNewModal`).
@@ -272,6 +280,18 @@ When adding a new property to `Client`, `Service`, `ServiceItem`, or `Invoice`:
 ### 8.3 Deleting Entities (Safety Modal Protocol)
 Deleting clients or services uses `showDeleteModal` and requires textual typing verification (`isDeleteConfirmed`).
 Deleting items, expenses, or invoices auto-confirms without text input. Always check `deleteEntityType` handling in `executeDelete()`.
+
+### 8.4 Responsive / Mobile Conventions
+The app must remain usable from ~360px-wide phones to wide desktops.
+
+* **App shell**: `<aside>` is `fixed` and slides in via `isMobileMenuOpen` below `lg` (`1024px`); above `lg` it is `lg:relative` and always visible. The mobile top bar (`lg:hidden`) hosts the hamburger. The drawer closes automatically through watchers on `currentView` and `selectedClientId`, plus a click handler on the navigation area.
+* **Viewport height**: `css/styles.css` forces `height: 100dvh` on `html, body` when supported, so mobile browser chrome does not cut the layout. Keep the app a fixed-height shell with internal scroll areas; do not use `min-h-screen` for views.
+* **Helper classes (mobile-only rules live in `css/styles.css`)**:
+  * `.app-header` — on `<1024px`: auto height, `flex-wrap`, reduced padding. Apply to every view `<header>`.
+  * `.view-pad` — on `<640px`: `1rem` padding. Apply to the scroll container/body of each view.
+  * `.modal-root` / `.modal-panel` — applied to every modal overlay/panel: on `<640px` the overlay gets padding and the panel is `max-width: 100%` with `max-height: calc(100dvh - 1.5rem)` and vertical scroll.
+* **Tables**: wrap every table in an `overflow-x-auto` container and give the `<table>` a sensible `min-w-[...]` so columns stay readable instead of squashing.
+* **Verification**: at 390×844 and 360×640 there must be no horizontal scroll on `document.documentElement`; tables scroll only inside their own container.
 
 ---
 
@@ -292,8 +312,10 @@ Deleting items, expenses, or invoices auto-confirms without text input. Always c
 ---
 
 ## 10. Summary Verification Checklist for LLM Edits
-* [ ] Code changes fit cleanly inside [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html).
+* [ ] Markup lives in [`index.html`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/index.html), styles in [`css/styles.css`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/css/styles.css) and logic in [`js/app.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/app.js).
 * [ ] `refreshIcons()` is invoked after state updates affecting icons.
 * [ ] Brazilian currency strings are parsed using `parseBrCurrency()`.
 * [ ] Schema additions are protected with defaults/migrations in `loadData()`.
 * [ ] Binary file uploads use subcollections rather than polluting root user document state.
+* [ ] New views use `.app-header`/`.view-pad`, new modals use `.modal-root`/`.modal-panel`, and new tables are horizontally scrollable on mobile.
+* [ ] No horizontal page scroll at 390px and 360px widths.
