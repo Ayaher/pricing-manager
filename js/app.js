@@ -20,7 +20,7 @@ import {
   formatDateBR,
   formatMoneyBR,
   cityLine,
-  nextInvoiceNumber,
+  buildInvoiceNumber,
   emissionTotals,
   currentMonthLabel,
   previousMonthLabel,
@@ -1932,7 +1932,7 @@ const app = createApp({
             value: item.value,
             subtotal: this.calculateItemSubtotal(service, item),
           })),
-          number: nextInvoiceNumber(this.clients),
+          number: buildInvoiceNumber({ invoice, service, client: this.selectedClient }),
         });
       }
 
@@ -2015,7 +2015,7 @@ const app = createApp({
           value: item.value,
           subtotal: this.calculateItemSubtotal(service, item),
         })),
-        number: this.emissionForm.number || nextInvoiceNumber(this.clients),
+        number: this.emissionForm.number || buildInvoiceNumber({ invoice, service, client: this.selectedClient }),
       });
       this.emissionForm = {
         ...defaults,

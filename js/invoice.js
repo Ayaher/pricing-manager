@@ -68,22 +68,45 @@ export function cityLine(entity) {
     .join(' · ');
 }
 
-// Sequential number per year, e.g. 2026-0007. It is editable in the modal.
-export function nextInvoiceNumber(clients = []) {
-  const year = new Date().getFullYear();
-  let highest = 0;
-  clients.forEach((client) => {
-    (client.services || []).forEach((service) => {
-      (service.invoices || []).forEach((invoice) => {
-        const number = invoice.emission && invoice.emission.number;
-        const match = /^(\d{4})-(\d+)$/.exec(String(number || ''));
-        if (match && Number(match[1]) === year) {
-          highest = Math.max(highest, Number(match[2]));
-        }
-      });
-    });
-  });
-  return `${year}-${String(highest + 1).padStart(4, '0')}`;
+// Unambiguous 32-char alphabet (omits 0, O, 1, I) for short tracking codes.
+const INVOICE_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function shortInvoiceCode(seed) {
+  const input = seed || Math.random().toString(36).slice(2);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  let bits = (hash ^ (hash >>> 12)) >>> 0;
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += INVOICE_CODE_ALPHABET[bits & 31];
+    bits >>>= 5;
+  }
+  return code;
+}
+
+// Deterministic per-invoice tracking code: BBX-YYYYMM-XXXX (or BBX-YYYYMMDD-XXXX for one-time).
+export function buildInvoiceNumber({ invoice, service, client } = {}) {
+  const periodMatch = /^(\d{4})-(\d{2})$/.exec(String((invoice && invoice.period) || ''));
+  const issueDigits = onlyDigits(invoice && invoice.issueDate).slice(0, 8);
+  const todayDigits = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const stamp = periodMatch
+    ? `${periodMatch[1]}${periodMatch[2]}`
+    : issueDigits.length === 8
+      ? issueDigits
+      : todayDigits;
+  const seed = [
+    client && client.id,
+    service && service.id,
+    invoice && invoice.id,
+    invoice && invoice.period,
+    invoice && invoice.issueDate,
+  ]
+    .filter(Boolean)
+    .join(':');
+  return `BBX-${stamp}-${shortInvoiceCode(seed)}`;
 }
 
 /**
@@ -176,7 +199,7 @@ export function defaultEmission({ invoice, service, client, issuer, items, numbe
     }
   }
   return {
-    number: number || '',
+    number: number || buildInvoiceNumber({ invoice, service, client }),
     issuedAt: invoice.issueDate || new Date().toISOString().substring(0, 10),
     dueDate: invoice.dueDate || '',
     periodLabel: previousMonthLabel(),

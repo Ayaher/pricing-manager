@@ -233,7 +233,7 @@ interface Issuer {              // Receiver data, edited in Configurações
 }
 
 interface InvoiceEmission {     // Stored in Invoice.emission after issuing
-  number: string;               // 'YYYY-NNNN', auto-generated but editable
+  number: string;               // 'BBX-YYYYMM-XXXX' (or 'BBX-YYYYMMDD-XXXX' for one-time), editable
   issuedAt: string;             // 'YYYY-MM-DD'
   dueDate: string;              // 'YYYY-MM-DD'
   periodLabel: string;          // 'Novembro 2026' (default: previous month)
@@ -422,7 +422,7 @@ The flow lives in the **invoices view** of a service: the `receipt-text` action 
    `buildRateioLines()` (the service items are
    proportionally distributed over `invoice.baseAmount` with the largest-remainder method, plus a line
    for `carryOver` when it exists), instructions from the billing rules, and `number` from
-   `nextInvoiceNumber()` (`YYYY-NNNN`, max of the current year + 1).
+   `buildInvoiceNumber()` (`BBX-YYYYMM-XXXX`, or `BBX-YYYYMMDD-XXXX` for `one-time`, derived from the invoice identity).
 2. **Modal** (`Emitir Fatura`, `z-40`) has two tabs: `Prévia` (the real A4 document) and `Dados`
    (every field editable — texts, amounts, discount, notes). Client/settings modals are `z-50`, so they
    open **above** it; that is how the blocker shortcuts work.
