@@ -1831,6 +1831,8 @@ const app = createApp({
     },
     applyTheme() {
       document.documentElement.className = this.isDark ? "dark" : "";
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor) themeColor.setAttribute("content", this.isDark ? "#0C1236" : "#FFFCFC");
     },
     toggleTheme() {
       this.isDark = !this.isDark;
@@ -2048,7 +2050,7 @@ const app = createApp({
         const custosData = dataSlice.map(e => e.custos);
         const lucroData = dataSlice.map(e => e.proLaboreLiquido + e.lucro);
 
-        Chart.defaults.color = this.isDark ? '#94a3b8' : '#64748b';
+        Chart.defaults.color = this.isDark ? '#9A99B3' : '#6A6B8C';
       Chart.defaults.font.family = "'Inter', sans-serif";
 
       this.expenseChartInstance = new Chart(ctx, {
@@ -2059,7 +2061,7 @@ const app = createApp({
             {
               label: 'Faturamento',
               data: faturamentoData,
-              borderColor: '#3b82f6', // blue-500
+              borderColor: this.isDark ? '#7D96D7' : '#3C57A9', // brand-400 / brand-600 (navy)
               backgroundColor: 'transparent',
               borderWidth: 2,
               tension: 0.4
@@ -2084,7 +2086,7 @@ const app = createApp({
             {
               label: 'Lucro Líquido',
               data: lucroData,
-              borderColor: '#4f46e5', // indigo-600
+              borderColor: '#10B981', // emerald-500 (lucro)
               backgroundColor: 'transparent',
               borderWidth: 3,
               tension: 0.4
@@ -2219,6 +2221,9 @@ const app = createApp({
   watch: {
     isDark() {
       this.applyTheme();
+      if (this.currentView === "dashboard" && document.getElementById("expenseEvolutionChart")) {
+        this.renderExpenseChart();
+      }
     },
     globalParams: {
       deep: true,

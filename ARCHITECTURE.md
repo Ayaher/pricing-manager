@@ -42,7 +42,7 @@ markup-por-dentro/
 │   └── styles.css          # Custom CSS (scrollbars, transitions) + responsive helpers
 ├── js/
 │   ├── theme-init.js       # Head bootstrap: applies the saved/OS theme class before paint
-│   ├── tailwind.config.js  # Tailwind Play CDN config (loaded after the CDN script)
+│   ├── tailwind.config.js  # Tailwind Play CDN config: brand palette + design tokens (see §7.4)
 │   └── app.js              # Vue app (data, computed, watch, methods) + Firebase integration
 ├── images/                 # Branding (see below)
 │   ├── bbex-logo-light.png # Cropped logo for light backgrounds (navy)
@@ -277,6 +277,16 @@ refreshIcons() {
 * `saveData()` debounces writes to Firestore by 1000ms to avoid unnecessary API calls.
 * UI reflects sync status in the global topbar, next to the user menu (`syncStatus`: `'synced'` \| `'syncing'` \| `'error'`).
 * **Firestore Payload Guard**: Large files (e.g. invoice payment receipt base64 strings) MUST NOT be saved in the user's primary document. They are stored in `users/{userUid}/receipts/{invoiceId}` to keep the main user document well under Firestore's 1MB limit.
+
+### 7.4 Design System & Brand Colors
+All colors live in [`js/tailwind.config.js`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/js/tailwind.config.js) — never hardcode hex values in the HTML.
+
+* **Official palette** (BBEX Brand Guidelines): `#0A1653` (navy, 40%) and `#FFFCFC` (paper, 60%). Official pairing: navy on paper.
+* `brand` scale = navy ramp derived from `#0A1653` (OKLCH hue 267°). `brand-900` is the exact brand navy; `brand-500`/`brand-600` are the CTA backgrounds; `brand-300`/`brand-400` are the accents used on dark surfaces (`dark:text-brand-400`).
+* `slate` is **overridden** with brand-tinted neutrals: `slate-50 = #FFFCFC` (light background) and `slate-900 = #0C1236` / `slate-950 = #050A26` (dark background). That is why components can keep using `bg-slate-50`/`dark:bg-slate-900` unchanged — the light/dark semantics stay, only the hue changes.
+* Semantic colors are reserved for meaning and never used decoratively: `emerald` (profit/paid), `amber` (taxes/pending), `red`/`rose` (expense/overdue).
+* Theme-dependent literals outside Tailwind: scrollbar colors in [`css/styles.css`](file:///home/afonso/Workspaces/BBex/markup-por-dentro/css/styles.css) (CSS variables) and the Chart.js series in `renderExpenseChart()` (navy series swaps `brand-400`/`brand-600` by theme). `<meta name="theme-color">` is updated by `applyTheme()`.
+* Contrast floor: 4.5:1 for text, both themes. Verify any new pairing before shipping.
 
 ---
 
