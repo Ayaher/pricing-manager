@@ -821,15 +821,16 @@
                       :aria-expanded="!service.isCollapsed"
                       aria-label="Recolher serviço"
                     >
-                      <i
-                        data-lucide="chevron-down"
-                        class="w-5 h-5 transition-transform duration-200"
-                        :class="{ '-rotate-90': service.isCollapsed }"
-                      ></i>
+                      <span v-show="!service.isCollapsed" class="flex">
+                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                      </span>
+                      <span v-show="service.isCollapsed" class="flex">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                      </span>
                     </button>
 
                     <div class="min-w-0 flex-1">
-                      <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center justify-between gap-2">
                         <h3
                           class="min-w-0 flex-1 font-semibold text-base sm:text-lg text-slate-900 dark:text-slate-200 leading-snug break-words"
                         >
@@ -1256,15 +1257,15 @@
                         <div
                           class="mt-2 flex items-center justify-between gap-3 text-xs"
                         >
-                          <span class="text-slate-500 dark:text-slate-400">
-                            <template v-if="item.type === 'hourly'">
-                              {{ item.value }} h ×
-                              {{ formatCurrency(service.hourlyRate) }}
-                            </template>
-                            <template v-else>Custo fixo</template>
+                          <span
+                            v-if="item.type === 'hourly'"
+                            class="text-slate-500 dark:text-slate-400"
+                          >
+                            {{ item.value }} h ×
+                            {{ formatCurrency(service.hourlyRate) }}
                           </span>
                           <span
-                            class="font-semibold text-sm text-slate-900 dark:text-slate-200"
+                            class="ml-auto font-semibold text-sm text-slate-900 dark:text-slate-200"
                           >
                             {{ formatCurrency(calculateItemSubtotal(service,
                             item)) }}
@@ -1471,11 +1472,7 @@
                               class="block text-xs uppercase tracking-wider text-slate-700 dark:text-slate-400 font-semibold mb-1"
                               >Preço Final</span
                             >
-                            <span
-                              v-if="service.type === 'recurring'"
-                              class="text-xs text-slate-700 dark:text-slate-400"
-                              >/ conta estimada</span
-                            >
+
                           </div>
                           <span
                             class="text-2xl font-bold text-slate-900 dark:text-white"
@@ -1486,16 +1483,7 @@
                       </div>
                     </div>
 
-                    <!-- Check info block -->
-                    <div
-                      class="mt-3 text-[10px] text-slate-600 flex items-start gap-1"
-                    >
-                      <i data-lucide="info" class="w-3 h-3 shrink-0 mt-0.5"></i>
-                      <p>
-                        Preço calculado utilizando markup por dentro com base
-                        nos parâmetros.
-                      </p>
-                    </div>
+
                   </div>
                 </div>
               </div>
@@ -2246,17 +2234,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white"
-                >
-                  Criar Novo Cliente
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="user-plus" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Criar Novo Cliente
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Cadastre um cliente para começar a precificar serviços.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showNewClientModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2322,17 +2317,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white"
-                >
-                  Adicionar Serviço
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="briefcase" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Adicionar Serviço
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Defina o nome e o tipo de cobrança do serviço.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showNewServiceModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2452,17 +2454,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white"
-                >
-                  Adicionar Serviço Item
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="package-plus" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Adicionar Serviço Item
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Descreva o item e como ele será cobrado.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showNewItemModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2614,17 +2623,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white"
-                >
-                  Editar Cliente
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="user" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Editar Cliente
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Atualize os dados do cliente.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showEditClientModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2689,18 +2705,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2"
-                >
-                  <i data-lucide="copy" class="w-5 h-5 text-brand-500"></i>
-                  Duplicar Serviço
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="copy" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Duplicar Serviço
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Crie uma cópia deste serviço com um novo nome.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showDuplicateServiceModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2753,17 +2775,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white"
-                >
-                  Editar Serviço
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="briefcase" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Editar Serviço
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Ajuste os dados e parâmetros do serviço.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showEditServiceModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2930,17 +2959,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white"
-                >
-                  Editar Serviço Item
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="package" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Editar Serviço Item
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Atualize os dados do item.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showEditItemModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -3093,18 +3129,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-amber-500/30 dark:border-amber-500/20 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2"
-                >
-                  <i data-lucide="target" class="w-5 h-5 text-amber-500"></i>
-                  Adicionar Ajuste (Buffer)
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="target" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Adicionar Ajuste (Buffer)
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Defina o preço final desejado para o serviço.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showNewBufferModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -3168,18 +3210,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-amber-500/30 dark:border-amber-500/20 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2"
-                >
-                  <i data-lucide="target" class="w-5 h-5 text-amber-500"></i>
-                  Editar Ajuste (Buffer)
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="target" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Editar Ajuste (Buffer)
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Atualize o preço final desejado do serviço.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showEditBufferModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -3242,24 +3290,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-red-500/30 dark:border-red-500/20 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-start gap-4"
-              >
-                <div
-                  class="flex items-center gap-3 text-red-600 dark:text-red-400"
-                >
-                  <div class="p-2 bg-red-100 dark:bg-red-500/10 rounded-full">
-                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
                   </div>
-                  <h3
-                    class="text-lg font-semibold text-slate-900 dark:text-white"
-                  >
-                    Excluir {{ getDeleteEntityTypeName }}
-                  </h3>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Excluir {{ getDeleteEntityTypeName }}
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Confirme os dados antes de continuar.
+                    </p>
+                  </div>
                 </div>
                 <button
                   @click="closeDeleteModal"
-                  class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mt-1"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -3335,18 +3383,24 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <h3
-                  class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2"
-                >
-                  <i data-lucide="receipt" class="w-5 h-5 text-brand-500"></i>
-                  {{ editingExpenseId ? 'Editar Fechamento' : 'Novo Fechamento Mensal' }}
-                </h3>
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="receipt" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      {{ editingExpenseId ? 'Editar Fechamento' : 'Novo Fechamento Mensal' }}
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Registre os dados do fechamento mensal do CNPJ.
+                    </p>
+                  </div>
+                </div>
                 <button
                   @click="showNewExpenseModal = false"
-                  class="text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -3506,12 +3560,25 @@
           <div v-if="showBillingSettingsModal" class="fixed inset-0 z-50 flex items-center justify-center modal-root">
             <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" @click="showBillingSettingsModal = false"></div>
             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 py-2 max-h-[90vh] overflow-y-auto scrollbar-hide modal-panel">
-              <div class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center">
-                <h3 class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <i data-lucide="settings-2" class="w-5 h-5 text-brand-500"></i>
-                  Configurações de Faturamento
-                </h3>
-                <button @click="showBillingSettingsModal = false" class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="settings-2" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Configurações de Faturamento
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Configure como as faturas deste serviço são geradas.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showBillingSettingsModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
@@ -3592,12 +3659,25 @@
           <div v-if="showMarkPaidModal" class="fixed inset-0 z-50 flex items-center justify-center modal-root">
             <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" @click="showMarkPaidModal = false"></div>
             <div class="bg-slate-50 dark:bg-slate-900 border border-emerald-500/30 dark:border-emerald-500/20 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 py-2 max-h-[90vh] overflow-y-auto scrollbar-hide modal-panel">
-              <div class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center">
-                <h3 class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>
-                  Registrar Pagamento
-                </h3>
-                <button @click="showMarkPaidModal = false" class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Registrar Pagamento
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Informe os dados do pagamento recebido.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showMarkPaidModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
@@ -3670,9 +3750,25 @@
           <div v-if="showEditInvoiceModal" class="fixed inset-0 z-50 flex items-center justify-center modal-root">
             <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" @click="showEditInvoiceModal = false"></div>
             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel">
-              <div class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center">
-                <h3 class="text-lg font-semibold text-slate-900 dark:text-white">Editar Fatura</h3>
-                <button @click="showEditInvoiceModal = false" class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="file-text" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Editar Fatura
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Ajuste datas e valores da fatura.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showEditInvoiceModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
@@ -3733,19 +3829,25 @@
             <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" @click="showPixModal = false"></div>
             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh] modal-panel">
               <!-- Header -->
-              <div class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center bg-white/50 dark:bg-slate-900/50">
-                <div class="flex items-center gap-3">
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
                   <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
                     <i data-lucide="qr-code" class="w-5 h-5"></i>
                   </div>
-                  <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white leading-tight">Código Pix Copia e Cola</h3>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Código Pix Copia e Cola
+                    </h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {{ formatPeriod(pixInvoice.period) }} · {{ selectedClient?.name }} · {{ formatCurrency(getInvoiceTotal(pixInvoice)) }}
                     </p>
                   </div>
                 </div>
-                <button @click="showPixModal = false" class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+                <button
+                  @click="showPixModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
@@ -3839,12 +3941,6 @@
                 </div>
               </div>
 
-              <!-- Footer -->
-              <div class="p-4 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end">
-                <button @click="showPixModal = false" class="px-5 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors font-medium">
-                  Fechar
-                </button>
-              </div>
             </div>
           </div>
         </transition>
@@ -3854,12 +3950,25 @@
           <div v-if="showInvoiceDetailModal && detailInvoice" class="fixed inset-0 z-50 flex items-center justify-center modal-root">
             <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" @click="closeInvoiceDetailModal"></div>
             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 py-2 modal-panel">
-              <div class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center">
-                <h3 class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <i data-lucide="receipt" class="w-5 h-5 text-emerald-500"></i>
-                  Detalhe do Pagamento
-                </h3>
-                <button @click="closeInvoiceDetailModal" class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="receipt" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Detalhe do Pagamento
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Dados do pagamento registrado.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="closeInvoiceDetailModal"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
@@ -3892,11 +4001,10 @@
                   <button @click="downloadReceipt(detailInvoice)" :disabled="receiptDownloading" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors shrink-0 font-medium">{{ receiptDownloading ? 'Baixando...' : 'Baixar' }}</button>
                 </div>
               </div>
-              <div class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-between items-center">
+              <div class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end items-center">
                 <button @click="undoMarkPaid" class="text-sm text-red-500 hover:text-red-400 transition-colors flex items-center gap-1.5">
                   <i data-lucide="undo-2" class="w-4 h-4"></i> Desfazer pagamento
                 </button>
-                <button @click="closeInvoiceDetailModal" class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors">Fechar</button>
               </div>
             </div>
           </div>
@@ -3915,19 +4023,13 @@
             <div
               class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh] modal-panel"
             >
-              <div
-                class="p-6 border-b border-slate-300 dark:border-slate-800 flex justify-between items-center"
-              >
-                <div class="flex items-center gap-3">
-                  <div
-                    class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
-                  >
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <i data-lucide="table" class="w-5 h-5"></i>
                   </div>
-                  <div>
-                    <h3
-                      class="text-lg font-semibold text-slate-900 dark:text-white leading-tight"
-                    >
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
                       Detalhamento da Fatura
                     </h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -3937,7 +4039,8 @@
                 </div>
                 <button
                   @click="closeClientInvoiceModal"
-                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
                 >
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -4022,7 +4125,7 @@
               </div>
 
               <div
-                class="p-4 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-between items-center gap-3"
+                class="p-4 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end items-center gap-3"
               >
                 <button
                   @click="copyClientInvoiceTable"
@@ -4031,12 +4134,6 @@
                 >
                   <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
                   Copiar tabela
-                </button>
-                <button
-                  @click="closeClientInvoiceModal"
-                  class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors font-medium"
-                >
-                  Fechar
                 </button>
               </div>
             </div>

@@ -306,8 +306,17 @@ The app must remain usable from ~360px-wide phones to wide desktops.
   * `.view-pad` — on `<640px`: `1rem` padding. Apply to the scroll container/body of each view.
   * `.modal-root` / `.modal-panel` — applied to every modal overlay/panel: on `<640px` the overlay gets padding and the panel is `max-width: 100%` with `max-height: calc(100dvh - 1.5rem)` and vertical scroll.
 * **Tables**: wrap every table in an `overflow-x-auto` container and give the `<table>` a sensible `min-w-[...]` so columns stay readable instead of squashing. Items tables stay desktop-only (`hidden lg:block`) and are mirrored by stacked cards (`lg:hidden`) on mobile.
-* **Service card**: header shows title, stats (`R$ x/h`, `Lucro %`, `Impostos %`), tags, the final price and a single kebab menu. The menu state is `openServiceMenuId` (+ `serviceMenuOpenUp` for flip direction) and actions flow through `serviceMenuAction(action, service)`; a transparent backdrop closes it on outside click, the card becomes `overflow-visible` only while open, and icons are refreshed by the `openServiceMenuId` watcher.
+* **Service card**: header shows title + final price on the same line (`items-center`), stats (`R$ x/h`, `Lucro %`, `Impostos %`) and tags below, plus a single kebab menu. The accordion uses **two distinct icons** toggled with `v-show` wrappers: `chevron-down` expanded and `chevron-right` collapsed (never put `v-show` directly on a Lucide `<i>` — Lucide replaces it with an `<svg>` and Vue loses the node). The menu state is `openServiceMenuId` (+ `serviceMenuOpenUp`/`serviceMenuMaxHeight` for flip direction and clamping) and actions flow through `serviceMenuAction(action, service)`; a transparent backdrop closes it on outside click, the card becomes `overflow-visible` only while open, and icons are refreshed by the `openServiceMenuId` watcher.
+* **Mobile item cards**: the items table is desktop-only (`hidden lg:block`); below `lg` each item renders as a card. Fixed-cost items show only the `CUSTO FIXO` tag (no extra label) and the subtotal right-aligned; hourly items also show `X h × R$ Y`. Buffer items use the amber card variant.
 * **Verification**: at 390×844 and 360×640 there must be no horizontal scroll on `document.documentElement`; tables scroll only inside their own container.
+
+### 8.5 Modal (popup) Standard
+All modals follow the header used by “Detalhamento da Fatura”:
+1. `p-5 sm:p-6` header with a **colored 10×10 icon badge**, title (`text-lg`, `leading-tight`) and a one-line **subtitle** (`text-xs`, `text-slate-500`).
+2. Close button at the top-right with `aria-label="Fechar"` (`<i data-lucide="x">`). There is **no “Fechar” action in the footer**.
+3. Footers use `flex justify-end gap-3` — actions are always right-aligned. Forms keep `Cancelar` + primary action; destructive actions use the red variant.
+4. Icon/color map: clients `user-plus`/`user` (blue), services `briefcase` (brand), items `package` (blue), adjustments `target` (amber), deletion `alert-triangle` (red), expenses/payment `receipt` (brand/emerald), billing `settings-2` (brand), invoice `file-text` (brand), Pix `qr-code` (purple), breakdown `table` (emerald).
+5. Dynamic titles are allowed (e.g. delete/expense); always add a short subtitle instead of repeating the body warning.
 
 ---
 
@@ -337,4 +346,6 @@ The app must remain usable from ~360px-wide phones to wide desktops.
 * [ ] New service-level actions go into the kebab menu (`serviceMenuAction`), not as extra header buttons.
 * [ ] Branding uses `images/bbex-logo-light.png` + `images/bbex-logo-dark.png` (never the 2000×2000 originals directly).
 * [ ] Nothing writes to Firestore before `isDataReady`; hydration never triggers `saveData()`.
+* [ ] New modals follow §8.5 (icon + title + subtitle + X, right-aligned footer, no footer “Fechar”).
+* [ ] Accordion toggles use the `chevron-down`/`chevron-right` pair wrapped in `v-show` spans.
 * [ ] No horizontal page scroll at 390px and 360px widths.
