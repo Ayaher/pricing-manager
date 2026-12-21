@@ -212,9 +212,9 @@ The application operates as a fixed full-viewport shell (`100dvh`, vertical over
 Surfaces rely primarily on tonal layering (Ledger Canvas `#F4F1F4` → Warm Paper `#FFFCFC` → Pure White `#FFFFFF` in light mode; Abyss Canvas `#050A26` → Midnight Ink `#0C1236` → Elevated Dark `#1C2148` in dark mode) paired with crisp `1px` borders. Shadows are applied sparingly to separate floating layers from the ledger plane.
 
 **Shadow Vocabulary:**
-- **Subtle Resting (`0 1px 2px 0 rgba(0, 0, 0, 0.05)`):** Grounded KPI metric cards, data containers, and select controls so white cards separate gently from the Ledger Canvas.
+- **Subtle Resting (`0 1px 2px 0 rgba(0, 0, 0, 0.05)`):** Grounded KPI metric cards, client summary strip, collapsed/inactive service cards, data containers, and select controls so white cards separate gently from the Ledger Canvas.
 - **Action Lift (`0 10px 15px -3px rgba(79, 105, 187, 0.2), 0 4px 6px -4px rgba(79, 105, 187, 0.2)`):** Primary header/empty-state CTAs ("Adicionar Serviço", "Cadastrar Cliente") for tactile presence without heavy chrome.
-- **Card / Drawer Elevation (`0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)`):** Collapsible service pricing cards, the login card, and the off-canvas mobile sidebar drawer.
+- **Card / Drawer Elevation (`0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)`):** The login card and the off-canvas mobile sidebar drawer. Expanded active service cards lift slightly with `shadow-md` and a subtle brand-tinted border (`border-brand-300/80` / `dark:border-brand-500/35`).
 - **Floating Overlay (`0 25px 50px -12px rgba(0, 0, 0, 0.25)`):** Modal panels, user account menu, and service kebab dropdowns, backed on modals by a `50%` Midnight Ink scrim with subtle backdrop blur (`4px`).
 - **Document Preview Lift (`0 18px 40px -20px rgba(10, 22, 83, 0.45)`):** Sovereign-navy-tinted elevation framing the scaled A4 invoice sheet inside the emission modal; removed completely in print/PDF output.
 
@@ -270,7 +270,7 @@ Consistent, low-friction dialogs across every CRUD, billing, and reconciliation 
 
 ### Signature Component: Service Pricing Accordion Card
 The core *Markup por Dentro* calculation workspace per client service.
-- **Anatomy:** `16px` radius card with `1px` border and elevated shadow; clickable header band displays an explicit chevron toggle (`chevron-down` / `chevron-right`), service name, right-aligned bold final price, parameter stats (`R$/h`, profit %, tax %), and a single kebab menu (`more-vertical`) housing secondary actions. Expands into a desktop line-item table or stacked mobile cards, highlighting target-price buffer rows in soft Tax Amber tint.
+- **Anatomy:** Separated `16px` radius white cards (`shadow-sm` at rest, `shadow-md` + brand-tinted hairline when expanded; softened `bg-slate-50/90` tone when recurring and inactive). The clickable 2-line header displays an explicit chevron toggle (`chevron-down` / `chevron-right`), service name + inline status chips (recurrence in brand/neutral, billing status in semantic emerald/amber/crimson, active/inactive in emerald/neutral), right-aligned bold `tabular-nums` final price (`/mês` suffix for recurring), single kebab menu (`more-vertical`) housing all 5 actions, and a compact metadata line (`R$/h · Lucro % · Impostos % · N itens`). Expands into a white desktop line-item table (or stacked mobile cards) alongside a flat ledger-style *Detalhamento do Preço* panel featuring tightly grouped profit sub-rows, a 4px proportional stacked composition bar (Custos / Lucro / Impostos), and synced `Custos Totais` hover state.
 
 ### Signature Component: A4 Pix Invoice Document
 Client-ready financial stationery rendered identically across modal preview, rasterized PDF, and browser print.

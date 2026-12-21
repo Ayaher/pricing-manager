@@ -1063,6 +1063,22 @@ const app = createApp({
 
       return finalPrice * (profitMargin / 100) + bufferSubtotal + bbexSubtotal;
     },
+    getServicePriceBreakdownPct(service) {
+      const finalPrice = this.calculateFinalPrice(service);
+      if (finalPrice <= 0 || this.getDivisor(service) <= 0) {
+        return { costs: 0, profit: 0, tax: 0 };
+      }
+      const costsVal = Math.max(0, this.calculateCustosParaPainel(service));
+      const profitVal = Math.max(0, this.calculateLucro(service));
+      const taxVal = Math.max(0, this.calculateImpostos(service));
+      const total = costsVal + profitVal + taxVal;
+      if (total <= 0) return { costs: 0, profit: 0, tax: 0 };
+      return {
+        costs: (costsVal / total) * 100,
+        profit: (profitVal / total) * 100,
+        tax: (taxVal / total) * 100,
+      };
+    },
 
     // -- Helpers --
     formatCurrency(value) {
