@@ -1008,6 +1008,184 @@
                   </div>
                 </div>
 
+                <!-- Filter Bar -->
+                <div
+                  v-if="selectedClient.services.length > 0"
+                  role="region"
+                  aria-label="Filtros de serviços"
+                  class="flex flex-wrap items-center justify-between gap-2.5"
+                >
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <!-- Group 1: Status -->
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        @click="toggleServiceFilter('active')"
+                        :aria-pressed="serviceFilters.active"
+                        :class="[
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand-500',
+                          serviceFilters.active
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-600 shadow-sm'
+                            : 'bg-transparent text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-white/60 dark:hover:bg-slate-800/40 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            serviceFilters.active
+                              ? 'bg-emerald-600 dark:bg-emerald-400'
+                              : 'border border-slate-400/70 dark:border-slate-600'
+                          ]"
+                          aria-hidden="true"
+                        ></span>
+                        Ativo
+                      </button>
+                      <button
+                        type="button"
+                        @click="toggleServiceFilter('inactive')"
+                        :aria-pressed="serviceFilters.inactive"
+                        :class="[
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand-500',
+                          serviceFilters.inactive
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-600 shadow-sm'
+                            : 'bg-transparent text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-white/60 dark:hover:bg-slate-800/40 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            serviceFilters.inactive
+                              ? 'bg-slate-500 dark:bg-slate-400'
+                              : 'border border-slate-400/70 dark:border-slate-600'
+                          ]"
+                          aria-hidden="true"
+                        ></span>
+                        Inativo
+                      </button>
+                    </div>
+
+                    <div class="hidden sm:block w-px h-5 bg-slate-200 dark:bg-slate-800" aria-hidden="true"></div>
+
+                    <!-- Group 2: Tipo -->
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        @click="toggleServiceFilter('recurring')"
+                        :aria-pressed="serviceFilters.recurring"
+                        :class="[
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand-500',
+                          serviceFilters.recurring
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-600 shadow-sm'
+                            : 'bg-transparent text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-white/60 dark:hover:bg-slate-800/40 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            serviceFilters.recurring
+                              ? 'bg-brand-600 dark:bg-brand-400'
+                              : 'border border-slate-400/70 dark:border-slate-600'
+                          ]"
+                          aria-hidden="true"
+                        ></span>
+                        Recorrente
+                      </button>
+                      <button
+                        type="button"
+                        @click="toggleServiceFilter('oneTime')"
+                        :aria-pressed="serviceFilters.oneTime"
+                        :class="[
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand-500',
+                          serviceFilters.oneTime
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-600 shadow-sm'
+                            : 'bg-transparent text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-white/60 dark:hover:bg-slate-800/40 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            serviceFilters.oneTime
+                              ? 'bg-brand-600 dark:bg-brand-400'
+                              : 'border border-slate-400/70 dark:border-slate-600'
+                          ]"
+                          aria-hidden="true"
+                        ></span>
+                        Pagamento único
+                      </button>
+                    </div>
+
+                    <div class="hidden sm:block w-px h-5 bg-slate-200 dark:bg-slate-800" aria-hidden="true"></div>
+
+                    <!-- Group 3: Cobrança -->
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        @click="toggleServiceFilter('onTime')"
+                        :aria-pressed="serviceFilters.onTime"
+                        :class="[
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand-500',
+                          serviceFilters.onTime
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-600 shadow-sm'
+                            : 'bg-transparent text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-white/60 dark:hover:bg-slate-800/40 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            serviceFilters.onTime
+                              ? 'bg-emerald-600 dark:bg-emerald-400'
+                              : 'border border-slate-400/70 dark:border-slate-600'
+                          ]"
+                          aria-hidden="true"
+                        ></span>
+                        Em dia
+                      </button>
+                      <button
+                        type="button"
+                        @click="toggleServiceFilter('overdue')"
+                        :aria-pressed="serviceFilters.overdue"
+                        :class="[
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand-500',
+                          serviceFilters.overdue
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-600 shadow-sm'
+                            : 'bg-transparent text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-white/60 dark:hover:bg-slate-800/40 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            serviceFilters.overdue
+                              ? 'bg-rose-600 dark:bg-rose-400'
+                              : 'border border-slate-400/70 dark:border-slate-600'
+                          ]"
+                          aria-hidden="true"
+                        ></span>
+                        Em atraso
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Count & Reset -->
+                  <div class="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums ml-auto">
+                    <span class="whitespace-nowrap">
+                      <template v-if="filteredServices.length === selectedClient.services.length">
+                        {{ selectedClient.services.length }} {{ selectedClient.services.length === 1 ? 'serviço' : 'serviços' }}
+                      </template>
+                      <template v-else>
+                        {{ filteredServices.length }} de {{ selectedClient.services.length }} {{ selectedClient.services.length === 1 ? 'serviço' : 'serviços' }}
+                      </template>
+                    </span>
+                    <button
+                      v-if="!isDefaultServiceFilter"
+                      type="button"
+                      @click="resetServiceFilters"
+                      class="text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium hover:underline whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand-500 rounded"
+                    >
+                      Restaurar
+                    </button>
+                  </div>
+                </div>
+
                 <!-- Empty State -->
                 <div
                   v-if="selectedClient.services.length === 0"
@@ -1030,10 +1208,42 @@
                   </button>
                 </div>
 
+                <!-- Filtered Empty State -->
+                <div
+                  v-else-if="filteredServices.length === 0"
+                  class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl py-14 px-6 text-center"
+                >
+                  <div class="w-12 h-12 mx-auto mb-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center">
+                    <i data-lucide="sliders-horizontal" class="w-6 h-6"></i>
+                  </div>
+                  <h3 class="text-base font-semibold text-slate-900 dark:text-white">
+                    Nenhum serviço encontrado com os filtros atuais
+                  </h3>
+                  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    {{ selectedClient.services.length }} {{ selectedClient.services.length === 1 ? 'serviço está oculto' : 'serviços estão ocultos' }} pelos filtros selecionados.
+                  </p>
+                  <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      @click="resetServiceFilters"
+                      class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-500/15 border border-brand-200/80 dark:border-brand-500/25 hover:bg-brand-100/80 dark:hover:bg-brand-500/25 px-4 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    >
+                      Restaurar padrão
+                    </button>
+                    <button
+                      type="button"
+                      @click="showAllServiceFilters"
+                      class="inline-flex items-center gap-2 bg-transparent border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-4 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    >
+                      Mostrar todos
+                    </button>
+                  </div>
+                </div>
+
                 <!-- Service Cards -->
                 <div v-else class="space-y-4 sm:space-y-5">
                   <div
-                    v-for="service in selectedClient.services"
+                    v-for="service in filteredServices"
                     :key="service.id"
                     :class="[
                       'relative rounded-2xl border transition-all duration-150',

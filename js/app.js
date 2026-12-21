@@ -155,6 +155,14 @@ const app = createApp({
       openServiceMenuId: null,
       serviceMenuOpenUp: false,
       serviceMenuMaxHeight: "280px",
+      serviceFilters: {
+        active: true,
+        inactive: false,
+        recurring: true,
+        oneTime: true,
+        onTime: true,
+        overdue: true,
+      },
 
       // Modals
       showNewClientModal: false,
@@ -354,6 +362,36 @@ const app = createApp({
   computed: {
     selectedClient() {
       return this.clients.find((c) => c.id === this.selectedClientId);
+    },
+    filteredServices() {
+      if (!this.selectedClient || !Array.isArray(this.selectedClient.services)) {
+        return [];
+      }
+      const f = this.serviceFilters;
+      return this.selectedClient.services.filter((service) => {
+        const isRecurring = service.type === "recurring";
+        const isInactive = isRecurring && service.isActive === false;
+        const matchesActivity = isInactive ? f.inactive : f.active;
+        const matchesType = isRecurring ? f.recurring : f.oneTime;
+        const isOverdue = !!(
+          service.billing &&
+          service.billing.enabled &&
+          this.getServiceInvoiceSummary(service).overdue > 0
+        );
+        const matchesBilling = isOverdue ? f.overdue : f.onTime;
+        return matchesActivity && matchesType && matchesBilling;
+      });
+    },
+    isDefaultServiceFilter() {
+      const f = this.serviceFilters;
+      return (
+        f.active === true &&
+        f.inactive === false &&
+        f.recurring === true &&
+        f.oneTime === true &&
+        f.onTime === true &&
+        f.overdue === true
+      );
     },
     clientInvoiceService() {
       if (!this.selectedClient || !this.clientInvoiceServiceId)
@@ -876,6 +914,40 @@ const app = createApp({
       this.openServiceMenuId = null;
     },
 
+    toggleServiceFilter(key) {
+      if (Object.prototype.hasOwnProperty.call(this.serviceFilters, key)) {
+        this.serviceFilters[key] = !this.serviceFilters[key];
+        this.closeServiceMenu();
+        this.refreshIcons();
+      }
+    },
+
+    resetServiceFilters() {
+      this.serviceFilters = {
+        active: true,
+        inactive: false,
+        recurring: true,
+        oneTime: true,
+        onTime: true,
+        overdue: true,
+      };
+      this.closeServiceMenu();
+      this.refreshIcons();
+    },
+
+    showAllServiceFilters() {
+      this.serviceFilters = {
+        active: true,
+        inactive: true,
+        recurring: true,
+        oneTime: true,
+        onTime: true,
+        overdue: true,
+      };
+      this.closeServiceMenu();
+      this.refreshIcons();
+    },
+
     serviceMenuAction(action, service) {
       if (!service) return;
       this.closeServiceMenu();
@@ -1220,6 +1292,17 @@ const app = createApp({
         billing: { enabled: false, startDate: "", dayOfMonth: 1, dueDays: 7, lateFeeType: 'percent', lateFeeValue: 2.0, dailyInterestRate: 0.033 },
         invoices: [],
       });
+      if (this.newService.type === "recurring" && this.newService.isActive === false) {
+        this.serviceFilters.inactive = true;
+      } else {
+        this.serviceFilters.active = true;
+      }
+      if (this.newService.type === "recurring") {
+        this.serviceFilters.recurring = true;
+      } else {
+        this.serviceFilters.oneTime = true;
+      }
+      this.serviceFilters.onTime = true;
       this.showNewServiceModal = false;
       this.refreshIcons();
     },
@@ -3918,6 +4001,7 @@ const app = createApp({
     selectedClientId(newVal) {
       this.isMobileMenuOpen = false;
       this.closeServiceMenu();
+      this.resetServiceFilters();
       this.showUserMenu = false;
       this.refreshIcons();
       if (newVal === null && this.currentView === "dashboard") {
@@ -3927,6 +4011,12 @@ const app = createApp({
           });
         });
       }
+    },
+    serviceFilters: {
+      handler() {
+        this.refreshIcons();
+      },
+      deep: true,
     },
     openServiceMenuId(val) {
       if (val) this.refreshIcons();
