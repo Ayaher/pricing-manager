@@ -48,6 +48,7 @@ markup-por-dentro/
 │   ├── tailwind.config.js  # Tailwind Play CDN config: brand palette + design tokens (see §7.4)
 │   ├── invoice.js          # Pure invoice helpers: defaults, rateio, numbering, validation, formatting
 │   ├── pix.js              # Pix payload normalization/validation (CRC16) + QR generation
+│   ├── tax-reserve.js      # Pure Tax Reserve helpers: accrual math, ledger, coverage, RBT12, guards
 │   ├── vendor/
 │   │   └── qrcode-generator.js  # Vendored MIT QR encoder (exposes global `qrcode`)
 │   └── app.js              # Vue app (data, computed, watch, methods) + Firebase integration
@@ -114,6 +115,7 @@ interface UserDocument {
   issuer: Issuer;           // Invoice receiver (BBEX) — see §5.5
   clients: Client[];
   expensesHistory: ExpenseClosing[];
+  taxReserve: TaxReserveState; // Tax Reserve (Regime de Competência) — see §5.4
 }
 ```
 
@@ -198,20 +200,98 @@ interface Invoice {
 }
 ```
 
-### 5.4 CNPJ Expense Closing Schema (`expensesHistory`)
+### 5.4 CNPJ Expense Closing & Tax Reserve Schema (`expensesHistory` & `taxReserve`)
 ```ts
+type ClosingRegime = 'CAIXA' | 'COMPETENCIA';
+type ClosingStatus = 'HISTORICO' | 'PROVISIONADO' | 'CONCILIADO';
+
+interface ClosingAddendum {
+  id: string;
+  date: string;                  // 'YYYY-MM-DD'
+  description: string;
+  faturamentoExtra: number;      // Added to RBT12 and total revenue of the month
+  aliquotaAplicada: number;      // Provision % (0 when APENAS_RBT12)
+  impostoProvisionadoExtra: number;
+  saldoLiquido: number;          // faturamentoExtra - impostoProvisionadoExtra
+  destinoSaldoLiquido: 'PROXIMO_FECHAMENTO' | 'MANTER_NA_RESERVA' | 'APENAS_RBT12';
+  aplicadoNoFechamentoId?: string | null;
+  timestamp: number;
+}
+
 interface ExpenseClosing {
   id: string;
-  month: string;              // e.g. 'Janeiro 2026'
+  month: string;              // e.g. 'Janeiro 2027'
   faturamento: number;        // Gross revenue
-  das: number;                // Simples Nacional tax
-  darf: number;               // IRRF/Pro-labore tax
+  das: number;                // CAIXA: paid DAS | COMPETENCIA: 0 while PROVISIONADO, real DAS after CONCILIADO
+  darf: number;               // CAIXA: paid DARF | COMPETENCIA: 0 while PROVISIONADO, real DARF after CONCILIADO
   proLaboreBruto: number;
   custos: number;
-  proLaboreLiquido: number;   // proLaboreBruto - darf
-  lucro: number;              // faturamento - das - darf - custos - proLaboreLiquido
-  aliquotaEfetiva: number;     // ((das + darf) / faturamento) * 100
+  proLaboreLiquido: number;   // CAIXA: proLaboreBruto - darf | COMPETENCIA: proLaboreBruto - darfEstimado
+  lucro: number;              // Antecipação de Lucros
+  aliquotaEfetiva: number;    // Effective tax % (provision % while open, real % after conciliated)
   timestamp: number;
+
+  // Tax Reserve (Accrual / Competência) extensions — migrated with safe defaults in loadData()
+  regime: ClosingRegime;      // Pre-existing records migrate to 'CAIXA'
+  status: ClosingStatus;      // Pre-existing records migrate to 'HISTORICO'
+  aliquotaProvisao?: number;
+  impostoProvisionado?: number;
+  darfEstimado?: number;
+  conciliadoEm?: string | null;
+  diferencaConciliacao?: number | null; // (provision + addendum taxes) - (das + darf)
+  ajustePendenteValor?: number | null;  // Amount awaiting absorption (accounts for cushion under MANTER_NA_RESERVA)
+  absorbedByCushion?: number;           // Deficit absorbed by reserve cushion
+  ajusteAplicadoNoFechamentoId?: string | null; // Closing ID or sentinel ('MANTIDO_NA_RESERVA' | 'ABSORVIDO_PELA_RESERVA' | 'SEM_DIFERENCA')
+  ajusteCompetenciaAplicado?: number;   // Prior conciliation adjustments absorbed in this closing
+  creditoAdendosAplicado?: number;      // Prior addendum net balances absorbed in this closing
+  adendos?: ClosingAddendum[];
+}
+
+type ReconciliationPolicy = 'DEVOLVER_AO_LUCRO' | 'MANTER_NA_RESERVA';
+type LedgerMovementType =
+  | 'SALDO_INICIAL'
+  | 'CREDITO_PROVISAO'
+  | 'CREDITO_PROVISAO_ADENDO'
+  | 'APORTE_ADENDO'
+  | 'DEBITO_GUIA'
+  | 'AJUSTE_CONCILIACAO'
+  | 'AJUSTE_MANUAL';
+
+interface TaxReserveMovement {
+  id: string;
+  date: string;                 // 'YYYY-MM-DD'
+  type: LedgerMovementType;
+  amount: number;               // Positive = inflow; Negative = outflow
+  description: string;          // Built with formatCurrency(), never money()
+  fechamentoId?: string | null; // '__transition__' for transition liability debit
+  adendoId?: string | null;
+  referenceMonth?: string;
+  timestamp: number;
+}
+
+interface TransitionLiability {
+  enabled: boolean;
+  month: string;
+  estimatedAmount: number;      // Shown in open tax liability while PENDENTE
+  allocatedAmount: number;      // Explicit base for reconciliation diff (never uses live ledger balance)
+  status: 'PENDENTE' | 'CONCILIADO';
+  dasReal?: number | null;
+  darfReal?: number | null;
+  conciliadoEm?: string | null;
+  diferencaConciliacao?: number | null;
+  ajustePendenteValor?: number | null;
+  absorbedByCushion?: number;
+  ajusteAplicadoNoFechamentoId?: string | null;
+}
+
+interface TaxReserveState {
+  enabled: boolean;
+  aliquotaProvisaoPadrao: number;
+  destinoSobraConciliacao: ReconciliationPolicy;
+  rbt12Limit: number;
+  rbt12AlertPct: number;
+  transitionLiability: TransitionLiability | null;
+  movements: TaxReserveMovement[];
 }
 ```
 
@@ -329,7 +409,7 @@ refreshIcons() {
 ```
 
 ### 7.3 Data Persistence & Debounced Cloud Sync
-* State changes trigger deep watchers on `clients`, `expensesHistory`, and `globalParams`. Theme changes never call `saveData()`.
+* State changes trigger deep watchers on `clients`, `expensesHistory`, `taxReserve`, `issuer`, and `globalParams`. Theme changes never call `saveData()`.
 * **Theme**: `isDark` is initialized from `localStorage["bbex-theme"]` (`'dark'`/`'light'`); when absent, `prefers-color-scheme` decides. A `matchMedia` listener keeps following the OS while no preference is stored; `toggleTheme()` persists the explicit choice. `applyTheme()` runs at mount so loading/login already use the right theme.
 * **Load gate (critical)**: `saveData()` returns immediately while `isDataReady` is `false`. `loadData()` starts by clearing pending sync timers, and only enables writes after hydration + one `nextTick`. This prevents load-induced overwrites/races on Firestore. `logout()` also drops pending timers and readiness. Never call `saveData()` from hydration code without re-enabling the gate afterwards.
 * `saveData()` debounces writes to Firestore by 1000ms to avoid unnecessary API calls.

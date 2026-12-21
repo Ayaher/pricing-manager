@@ -808,6 +808,60 @@
                 </div>
               </div>
 
+              <!-- Fiscal Health Summary (Tax Reserve) -->
+              <div
+                v-if="taxReserve.enabled"
+                class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden mb-8"
+              >
+                <div
+                  class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <h3 class="font-semibold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                    <i data-lucide="landmark" class="w-5 h-5 text-brand-500"></i>
+                    Saúde Fiscal (CNPJ)
+                  </h3>
+                  <button
+                    @click="switchView('expenses')"
+                    class="text-xs sm:text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1"
+                  >
+                    Ver Despesas CNPJ
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                  </button>
+                </div>
+                <div class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Reserva Tributária</p>
+                    <p class="text-xl font-bold text-slate-900 dark:text-white mt-1">{{ money(reserveBalance) }}</p>
+                  </div>
+                  <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Passivo Aberto</p>
+                    <p class="text-xl font-bold text-amber-700 dark:text-amber-400 mt-1">{{ money(openTaxLiability) }}</p>
+                  </div>
+                  <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cobertura</p>
+                    <div class="flex items-center gap-2 mt-1">
+                      <p class="text-xl font-bold"
+                         :class="reserveCoverage.status === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : reserveCoverage.status === 'warning' ? 'text-amber-700 dark:text-amber-400' : 'text-rose-700 dark:text-rose-400'">
+                        {{ reserveCoverage.ratioPct.toFixed(1) }}%
+                      </p>
+                      <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full"
+                            :class="reserveCoverage.status === 'ok' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : reserveCoverage.status === 'warning' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400'">
+                        {{ reserveCoverage.label }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">RBT12 ({{ rbt12Summary.pct.toFixed(1) }}%)</p>
+                    <p class="text-xl font-bold text-slate-900 dark:text-white mt-1">{{ money(rbt12Summary.total) }}</p>
+                    <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-2">
+                      <div class="h-full rounded-full transition-all"
+                           :class="rbt12Summary.isExceeded ? 'bg-rose-500' : rbt12Summary.isWarning ? 'bg-amber-500' : 'bg-brand-500'"
+                           :style="{ width: Math.min(100, rbt12Summary.pct) + '%' }"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <!-- Expenses Evolution Chart Widget -->
               <div
                 v-if="expensesHistory.length > 0"
@@ -1859,6 +1913,150 @@
                   </div>
                 </div>
 
+                <!-- Tax Reserve Configuration -->
+                <div
+                  class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden mb-8"
+                >
+                  <div
+                    class="px-6 py-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div>
+                      <h3
+                        class="font-semibold text-lg text-slate-900 dark:text-white flex items-center gap-2"
+                      >
+                        <i data-lucide="landmark" class="w-5 h-5 text-brand-500"></i>
+                        Conta de Provisão Tributária
+                      </h3>
+                      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                        Habilite o Regime de Competência para provisionar impostos do próprio mês e quitar guias pela reserva.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="toggleReserveEnabled"
+                      role="switch"
+                      :aria-checked="taxReserve.enabled"
+                      class="relative flex items-center shrink-0 cursor-pointer"
+                    >
+                      <span
+                        class="block w-12 h-6 rounded-full transition-colors border border-slate-300 dark:border-slate-600 shadow-inner"
+                        :class="taxReserve.enabled ? 'bg-brand-600 border-brand-600' : 'bg-slate-200 dark:bg-slate-700'"
+                      ></span>
+                      <span
+                        class="block absolute left-1 top-1 w-4 h-4 rounded-full bg-white transition-transform shadow-sm"
+                        :class="taxReserve.enabled ? 'translate-x-6' : ''"
+                      ></span>
+                    </button>
+                  </div>
+
+                  <div class="p-6 md:p-8 space-y-6">
+                    <div
+                      v-if="!taxReserve.enabled && !isReserveConfigured"
+                      class="p-4 rounded-xl bg-brand-500/5 border border-brand-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <p class="text-sm text-slate-700 dark:text-slate-300">
+                        Seus fechamentos históricos continuam em Regime de Caixa. Ao ativar, você define o saldo inicial reservado e o passivo de transição sem alterar o passado.
+                      </p>
+                      <button
+                        type="button"
+                        @click="openReserveSetupModal"
+                        class="shrink-0 px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                      >
+                        Configurar agora
+                      </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      <div>
+                        <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+                          Alíquota de Provisão Padrão (%)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          max="100"
+                          v-model.number="taxReserve.aliquotaProvisaoPadrao"
+                          class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-medium"
+                        />
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          Pré-preenchida ao abrir novos fechamentos em Competência.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+                          Destino de Sobras na Conciliação
+                        </label>
+                        <select
+                          v-model="taxReserve.destinoSobraConciliacao"
+                          class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-medium"
+                        >
+                          <option value="DEVOLVER_AO_LUCRO">Devolver sobra ao lucro do próximo mês</option>
+                          <option value="MANTER_NA_RESERVA">Manter na reserva como colchão</option>
+                        </select>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          {{ taxReserve.destinoSobraConciliacao === 'MANTER_NA_RESERVA'
+                            ? 'Sobras ficam no saldo; déficits são absorvidos pelo colchão antes de cobrar do lucro.'
+                            : 'Sobras voltam como lucro e déficits são recompostos no fechamento seguinte.' }}
+                        </p>
+                      </div>
+
+                      <div>
+                        <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+                          Teto de Faixa RBT12 (R$)
+                        </label>
+                        <input
+                          data-money
+                          type="number"
+                          step="0.01"
+                          min="1"
+                          v-model.number="taxReserve.rbt12Limit"
+                          class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-medium"
+                        />
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          Padrão Faixa 1 Anexo III: R$ 180.000,00.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+                          Alerta RBT12 (%)
+                        </label>
+                        <input
+                          type="number"
+                          step="1"
+                          min="1"
+                          max="100"
+                          v-model.number="taxReserve.rbt12AlertPct"
+                          class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-medium"
+                        />
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          Destaca o indicador em âmbar ao atingir este percentual do teto.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      v-if="isReserveConfigured"
+                      class="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div class="text-sm text-slate-600 dark:text-slate-400">
+                        Saldo atual da reserva: <strong class="text-slate-900 dark:text-white">{{ money(reserveBalance) }}</strong>
+                        · Cobertura: <strong class="text-slate-900 dark:text-white">{{ reserveCoverage.ratioPct.toFixed(1) }}%</strong>
+                      </div>
+                      <button
+                        type="button"
+                        @click="openReserveLedgerModal"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <i data-lucide="wallet" class="w-4 h-4"></i>
+                        Abrir Extrato da Reserva
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Dark Mode Component -->
                 <div
                   class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden"
@@ -2113,6 +2311,67 @@
                     </p>
                   </div>
                 </div>
+
+                <!-- Tax Reserve Section -->
+                <div
+                  class="bg-white dark:bg-slate-900 rounded-2xl p-6 md:p-8 border border-slate-300 dark:border-slate-800 shadow-sm relative overflow-hidden"
+                >
+                  <div class="flex items-center gap-3 mb-6">
+                    <div
+                      class="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0"
+                    >
+                      <i data-lucide="landmark" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-900 dark:text-white">
+                      Conta de Provisão Tributária (Competência)
+                    </h2>
+                  </div>
+
+                  <p class="text-slate-600 dark:text-slate-400 mb-6 leading-relaxed">
+                    No <strong>Regime de Caixa</strong>, o fechamento do mês paga os impostos do mês anterior e zera a conta PJ.
+                    Se o faturamento cai ou a empresa encerra as atividades, o imposto do último mês fica sem cobertura.
+                    No <strong>Regime de Competência</strong>, cada mês reserva o seu próprio imposto antes da distribuição de lucros.
+                  </p>
+
+                  <div class="grid md:grid-cols-2 gap-6 mb-6">
+                    <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+                      <h3 class="font-semibold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 text-xs flex items-center justify-center font-bold">1</span>
+                        No fechamento do mês M
+                      </h3>
+                      <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
+                        Em vez de descontar guias antigas, o sistema reserva a alíquota de provisão sobre o faturamento de M e calcula o saque real.
+                      </p>
+                      <div class="font-mono text-xs text-slate-800 dark:text-slate-300 space-y-1 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
+                        <div>Provisão = Faturamento × Alíquota%</div>
+                        <div>Lucro Líq. = Fat. - Provisão - Custos ± Ajustes</div>
+                        <div>Antecipação = Lucro Líq. - Pró-Labore Líq.</div>
+                      </div>
+                    </div>
+
+                    <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+                      <h3 class="font-semibold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs flex items-center justify-center font-bold">2</span>
+                        No mês M+1 (chegada das guias)
+                      </h3>
+                      <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
+                        As guias reais de DAS e DARF saem exclusivamente da Conta de Provisão. A diferença entre provisionado e pago é conciliada automaticamente:
+                      </p>
+                      <div class="font-mono text-xs text-slate-800 dark:text-slate-300 space-y-1 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
+                        <div>Diferença = Provisionado - (DAS + DARF)</div>
+                        <div>Sobra (+) → devolve ao lucro ou colchão</div>
+                        <div>Déficit (-) → colchão absorve ou recompõe</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-3 bg-emerald-50 dark:bg-emerald-500/10 p-4 rounded-xl border border-emerald-200 dark:border-emerald-500/20">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"></i>
+                    <p class="text-sm text-emerald-900 dark:text-emerald-300">
+                      <strong>100% de cobertura = operação blindada.</strong> Enquanto o Saldo da Conta de Provisão for maior ou igual ao Passivo Tributário Aberto, você pode encerrar as atividades ou atravessar meses de queda sem tirar dinheiro do bolso pessoal.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -2123,22 +2382,214 @@
             class="flex-col flex w-full h-full overflow-hidden bg-slate-50 dark:bg-slate-950"
           >
             <header
-              class="app-header h-20 border-b border-slate-300 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md px-8 flex items-center justify-between shrink-0 z-10 sticky top-0"
+              class="app-header h-20 border-b border-slate-300 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md px-8 flex items-center justify-between gap-3 shrink-0 z-10 sticky top-0"
             >
               <h2
                 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-3"
               >
                 Despesas CNPJ
               </h2>
-              <button
-                @click="openNewExpenseModal"
-                class="flex items-center gap-2 bg-brand-600 hover:bg-brand-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-lg shadow-brand-500/20 focus:ring-2 focus:ring-brand-400"
-              >
-                <i data-lucide="plus" class="w-4 h-4"></i> Adicionar Fechamento
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  v-if="!taxReserve.enabled"
+                  @click="isReserveConfigured ? toggleReserveEnabled() : openReserveSetupModal()"
+                  class="flex items-center gap-2 border border-brand-500/30 bg-brand-500/10 hover:bg-brand-500/20 text-brand-700 dark:text-brand-300 px-3.5 py-2 rounded-lg text-sm font-medium transition-all"
+                >
+                  <span><i data-lucide="landmark" class="w-4 h-4"></i></span>
+                  <span>Ativar Conta de Provisão</span>
+                </button>
+                <button
+                  v-else
+                  @click="openReserveLedgerModal"
+                  class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 px-3.5 py-2 rounded-lg text-sm font-medium transition-all"
+                >
+                  <span><i data-lucide="wallet" class="w-4 h-4"></i></span>
+                  <span>Extrato da Reserva</span>
+                </button>
+                <button
+                  @click="openNewExpenseModal"
+                  class="flex items-center gap-2 bg-brand-600 hover:bg-brand-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-lg shadow-brand-500/20 focus:ring-2 focus:ring-brand-400"
+                >
+                  <i data-lucide="plus" class="w-4 h-4"></i> Adicionar Fechamento
+                </button>
+              </div>
             </header>
 
             <div class="flex-1 overflow-y-auto p-4 md:p-8 w-full">
+              <!-- Discreet Invite Banner when Tax Reserve is off -->
+              <div
+                v-if="!taxReserve.enabled && expensesHistory.length > 0"
+                class="mb-6 p-4 rounded-2xl bg-brand-500/5 border border-brand-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div class="flex items-start gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="landmark" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">
+                      Novo: Conta de Provisão Tributária (Regime de Competência)
+                    </h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      Reserve o imposto do próprio mês no fechamento e acompanhe a cobertura real e o teto RBT12 — sem alterar seu histórico já salvo.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="isReserveConfigured ? toggleReserveEnabled() : openReserveSetupModal()"
+                  class="shrink-0 px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                >
+                  {{ isReserveConfigured ? 'Reativar Reserva' : 'Configurar Conta de Provisão' }}
+                </button>
+              </div>
+
+              <!-- Tax Reserve KPI Panel -->
+              <div
+                v-if="taxReserve.enabled"
+                class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6"
+              >
+                <!-- Card 1: Reserve Balance -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Saldo na Reserva</span>
+                    <span class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                      <i data-lucide="wallet" class="w-4 h-4"></i>
+                    </span>
+                  </div>
+                  <p class="text-2xl font-bold tracking-tight"
+                     :class="reserveBalance < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'">
+                    {{ money(reserveBalance) }}
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
+                    <template v-if="lastReserveMovement">
+                      Último: {{ formatDate(lastReserveMovement.date) }} ({{ ledgerTypeMeta(lastReserveMovement.type).label }})
+                    </template>
+                    <template v-else>Sem movimentações ainda</template>
+                  </p>
+                </div>
+
+                <!-- Card 2: Open Tax Liability -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Passivo Aberto</span>
+                    <span class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                      <i data-lucide="receipt" class="w-4 h-4"></i>
+                    </span>
+                  </div>
+                  <p class="text-2xl font-bold tracking-tight text-amber-700 dark:text-amber-400">
+                    {{ money(openTaxLiability) }}
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {{ openCompetenciaCount === 0 ? 'Nenhuma guia pendente' : openCompetenciaCount === 1 ? '1 competência em aberto' : `${openCompetenciaCount} competências em aberto` }}
+                  </p>
+                </div>
+
+                <!-- Card 3: Coverage -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cobertura</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          :class="reserveCoverage.status === 'ok' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : reserveCoverage.status === 'warning' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400'">
+                      {{ reserveCoverage.label }}
+                    </span>
+                  </div>
+                  <p class="text-2xl font-bold tracking-tight"
+                     :class="reserveCoverage.status === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : reserveCoverage.status === 'warning' ? 'text-amber-700 dark:text-amber-400' : 'text-rose-700 dark:text-rose-400'">
+                    {{ reserveCoverage.ratioPct.toFixed(1) }}%
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <template v-if="reserveBalance >= openTaxLiability">
+                      Colchão: {{ money(reserveBalance - openTaxLiability) }}
+                    </template>
+                    <template v-else>
+                      Descoberto: {{ money(openTaxLiability - reserveBalance) }}
+                    </template>
+                  </p>
+                </div>
+
+                <!-- Card 4: RBT12 -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">RBT12</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          :class="rbt12Summary.isExceeded ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400' : rbt12Summary.isWarning ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300'">
+                      {{ rbt12Summary.pct.toFixed(1) }}% do teto
+                    </span>
+                  </div>
+                  <p class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    {{ money(rbt12Summary.total) }}
+                  </p>
+                  <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden my-2">
+                    <div class="h-full rounded-full transition-all"
+                         :class="rbt12Summary.isExceeded ? 'bg-rose-500' : rbt12Summary.isWarning ? 'bg-amber-500' : 'bg-brand-500'"
+                         :style="{ width: Math.min(100, rbt12Summary.pct) + '%' }"></div>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    <template v-if="rbt12Summary.remaining >= 0">
+                      Folga: <span class="font-medium text-slate-700 dark:text-slate-300">{{ money(rbt12Summary.remaining) }}</span>
+                    </template>
+                    <template v-else>
+                      Excedido em <span class="font-semibold text-rose-700 dark:text-rose-400">{{ money(Math.abs(rbt12Summary.remaining)) }}</span>
+                    </template>
+                    <span v-if="rbt12Summary.monthsCount > 0"> · {{ rbt12Summary.windowLabel }} ({{ rbt12Summary.monthsCount }}/12)</span>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Transition Liability Banner -->
+              <div
+                v-if="taxReserve.enabled && taxReserve.transitionLiability && taxReserve.transitionLiability.enabled && taxReserve.transitionLiability.status === 'PENDENTE'"
+                class="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                      Passivo de transição pendente — {{ taxReserve.transitionLiability.month }}
+                    </h4>
+                    <p class="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5 leading-relaxed">
+                      Estimativa em aberto: <strong>{{ money(taxReserve.transitionLiability.estimatedAmount) }}</strong>
+                      · Base alocada da reserva para conciliação: <strong>{{ money(taxReserve.transitionLiability.allocatedAmount) }}</strong>.
+                      Quando as guias reais vencerem, concilie aqui para debitar da reserva.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="openReconcileModal('transition')"
+                  class="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-amber-600 hover:bg-amber-500 transition-colors shadow"
+                >
+                  <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                  Conciliar Guias de Transição
+                </button>
+              </div>
+
+              <!-- Pending Adjustments Notice -->
+              <div
+                v-if="taxReserve.enabled && (Math.abs(pendingReserveAdjustments.totalConciliationAdjustment) >= 0.01 || pendingReserveAdjustments.totalAddendumCredit > 0)"
+                class="bg-indigo-500/10 border border-indigo-500/20 rounded-xl px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-800 dark:text-indigo-200"
+              >
+                <div class="flex items-center gap-2">
+                  <i data-lucide="info" class="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400"></i>
+                  <span>
+                    Ajustes prontos para o próximo fechamento:
+                    <strong v-if="Math.abs(pendingReserveAdjustments.totalConciliationAdjustment) >= 0.01">
+                      {{ pendingReserveAdjustments.totalConciliationAdjustment > 0 ? '+' : '' }}{{ money(pendingReserveAdjustments.totalConciliationAdjustment) }} (conciliação)
+                    </strong>
+                    <span v-if="Math.abs(pendingReserveAdjustments.totalConciliationAdjustment) >= 0.01 && pendingReserveAdjustments.totalAddendumCredit > 0"> e </span>
+                    <strong v-if="pendingReserveAdjustments.totalAddendumCredit > 0">
+                      +{{ money(pendingReserveAdjustments.totalAddendumCredit) }} (adendos)
+                    </strong>
+                  </span>
+                </div>
+                <button
+                  @click="openNewExpenseModal"
+                  class="font-semibold underline hover:no-underline"
+                >
+                  Abrir novo fechamento
+                </button>
+              </div>
+
               <div
                 v-if="expensesHistory.length === 0"
                 class="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700"
@@ -2165,13 +2616,13 @@
                 v-else
                 class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto"
               >
-                <table class="w-full min-w-[860px] lg:min-w-0 text-sm text-left">
+                <table class="w-full min-w-[940px] lg:min-w-0 text-sm text-left">
                   <thead
                     class="bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 text-xs uppercase border-b border-slate-200 dark:border-slate-800 font-semibold"
                   >
                     <tr>
-                      <th class="px-6 py-4">Mês/Ano</th>
-                      <th class="px-6 py-4 text-right">Faturamento</th>
+                      <th class="px-5 py-4">Mês/Ano</th>
+                      <th class="px-4 py-4 text-right">Faturamento</th>
                       <th class="px-3 py-4 text-right">Impostos (DAS+DARF)</th>
                       <th class="px-3 py-4 text-right">Alíquota</th>
                       <th class="px-3 py-4 text-right">Custos</th>
@@ -2181,16 +2632,16 @@
                         Pró-Labore Líq.
                       </th>
                       <th
-                        class="px-4 py-4 text-right text-emerald-600 dark:text-emerald-400 text-sm"
+                        class="px-4 py-4 text-right text-emerald-700 dark:text-emerald-400 text-sm"
                       >
                         Antecipação de Lucros
                       </th>
                       <th
-                        class="px-4 py-4 text-right text-indigo-600 dark:text-indigo-400 text-sm font-bold"
+                        class="px-4 py-4 text-right text-indigo-700 dark:text-indigo-400 text-sm font-bold"
                       >
                         Lucro líquido
                       </th>
-                      <th class="px-4 py-4 w-16"></th>
+                      <th class="px-4 py-4 text-right whitespace-nowrap">Ações</th>
                     </tr>
                   </thead>
                   <tbody
@@ -2201,20 +2652,63 @@
                       :key="expense.id"
                       class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                     >
-                      <td class="px-6 py-4 font-medium">{{ expense.month }}</td>
-                      <td class="px-6 py-4 text-right">
-                        {{ money(expense.faturamento) }}
+                      <td class="px-5 py-4">
+                        <div class="font-medium text-slate-900 dark:text-white">{{ expense.month }}</div>
+                        <div class="mt-1">
+                          <span
+                            v-if="expense.regime === 'COMPETENCIA' && expense.status === 'PROVISIONADO'"
+                            class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                          >
+                            Provisionado
+                          </span>
+                          <span
+                            v-else-if="expense.regime === 'COMPETENCIA' && expense.status === 'CONCILIADO'"
+                            class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          >
+                            Conciliado
+                          </span>
+                          <span
+                            v-else
+                            class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-slate-500/10 text-slate-600 dark:text-slate-400"
+                          >
+                            Caixa
+                          </span>
+                        </div>
                       </td>
-                      <td
-                        class="px-3 py-4 text-right text-rose-600 dark:text-rose-400"
-                      >
-                        {{ money(expense.das + expense.darf) }}
+                      <td class="px-4 py-4 text-right">
+                        <div>{{ money(getExpenseTotalRevenue(expense)) }}</div>
+                        <div
+                          v-if="getExpenseAddendumRevenue(expense) > 0"
+                          class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 whitespace-nowrap"
+                        >
+                          + {{ money(getExpenseAddendumRevenue(expense)) }} (adendo)
+                        </div>
+                      </td>
+                      <td class="px-3 py-4 text-right">
+                        <div class="text-rose-700 dark:text-rose-400">
+                          {{ money(getExpenseEffectiveTax(expense)) }}
+                        </div>
+                        <div
+                          v-if="expense.regime === 'COMPETENCIA' && expense.status === 'PROVISIONADO'"
+                          class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5"
+                        >
+                          Provisionado
+                        </div>
+                        <div
+                          v-else-if="expense.regime === 'COMPETENCIA' && expense.status === 'CONCILIADO' && Math.abs(expense.diferencaConciliacao || 0) >= 0.01"
+                          class="text-[11px] mt-0.5 whitespace-nowrap"
+                          :class="expense.diferencaConciliacao > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'"
+                        >
+                          {{ expense.diferencaConciliacao > 0 ? 'Sobra +' : 'Déficit -' }}{{ money(Math.abs(expense.diferencaConciliacao)) }}
+                          <span v-if="expense.ajusteAplicadoNoFechamentoId === 'MANTIDO_NA_RESERVA'" class="text-slate-500 dark:text-slate-400"> (reserva)</span>
+                          <span v-else-if="expense.ajusteAplicadoNoFechamentoId === 'ABSORVIDO_PELA_RESERVA'" class="text-slate-500 dark:text-slate-400"> (colchão)</span>
+                        </div>
                       </td>
                       <td class="px-3 py-4 text-right font-medium">
-                        {{ expense.aliquotaEfetiva.toFixed(2) }}%
+                        {{ Number(expense.aliquotaEfetiva || 0).toFixed(2) }}%
                       </td>
                       <td
-                        class="px-3 py-4 text-right text-rose-600 dark:text-rose-400"
+                        class="px-3 py-4 text-right text-rose-700 dark:text-rose-400"
                       >
                         {{ money(expense.custos) }}
                       </td>
@@ -2226,28 +2720,98 @@
                       <td
                         class="px-4 py-4 text-right font-bold text-emerald-700 dark:text-emerald-400 text-base bg-emerald-50 dark:bg-emerald-900/20"
                       >
-                        {{ money(expense.lucro) }}
+                        <div>{{ money(expense.lucro) }}</div>
+                        <div
+                          v-if="Math.abs(expense.ajusteCompetenciaAplicado || 0) >= 0.01"
+                          class="text-[10px] font-medium mt-0.5 whitespace-nowrap"
+                          :class="expense.ajusteCompetenciaAplicado > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'"
+                        >
+                          {{ expense.ajusteCompetenciaAplicado > 0 ? '+' : '-' }}{{ money(Math.abs(expense.ajusteCompetenciaAplicado)) }} ajuste
+                        </div>
+                        <div
+                          v-if="(expense.creditoAdendosAplicado || 0) > 0"
+                          class="text-[10px] font-medium text-indigo-700 dark:text-indigo-300 mt-0.5 whitespace-nowrap"
+                        >
+                          +{{ money(expense.creditoAdendosAplicado) }} adendo ant.
+                        </div>
                       </td>
                       <td
                         class="px-4 py-4 text-right font-black text-indigo-700 dark:text-indigo-400 text-lg tracking-tight bg-indigo-50/50 dark:bg-indigo-900/10"
                       >
-                        {{ money(expense.proLaboreLiquido + expense.lucro) }}
+                        {{ money(getExpenseTotalNetProfit(expense)) }}
                       </td>
-                      <td class="px-4 py-4 flex gap-2 justify-end">
-                        <button
-                          @click="openEditExpenseModal(expense)"
-                          class="text-slate-400 hover:text-brand-500 transition-colors p-1"
-                          title="Editar"
-                        >
-                          <i data-lucide="edit-2" class="w-4 h-4"></i>
-                        </button>
-                        <button
-                          @click="confirmDeleteExpense(expense)"
-                          class="text-slate-400 hover:text-red-500 transition-colors p-1"
-                          title="Excluir"
-                        >
-                          <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
+                      <td class="px-4 py-4 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1 justify-end">
+                          <div
+                            v-if="expense.regime === 'COMPETENCIA' && expense.status === 'PROVISIONADO'"
+                            class="relative group inline-flex"
+                          >
+                            <button
+                              @click="openReconcileModal('expense', expense)"
+                              aria-label="Conciliar guias reais"
+                              class="text-amber-600 dark:text-amber-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors p-1.5 rounded-lg hover:bg-emerald-500/10"
+                            >
+                              <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                            </button>
+                            <span class="pointer-events-none absolute right-0 bottom-full mb-1.5 px-2 py-1 rounded bg-slate-800 text-white text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-20">
+                              Conciliar guias
+                            </span>
+                          </div>
+                          <div
+                            v-else-if="expense.regime === 'COMPETENCIA' && expense.status === 'CONCILIADO'"
+                            class="relative group inline-flex"
+                          >
+                            <button
+                              @click="openReconcileModal('expense', expense)"
+                              aria-label="Ver ou revisar conciliação"
+                              class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors p-1.5 rounded-lg hover:bg-emerald-500/10"
+                            >
+                              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            </button>
+                            <span class="pointer-events-none absolute right-0 bottom-full mb-1.5 px-2 py-1 rounded bg-slate-800 text-white text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-20">
+                              Revisar conciliação
+                            </span>
+                          </div>
+
+                          <div class="relative group inline-flex">
+                            <button
+                              @click="openAddendumModal(expense)"
+                              aria-label="Notas pós-fechamento / adendo"
+                              class="text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors p-1.5 rounded-lg hover:bg-amber-500/10"
+                            >
+                              <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                            </button>
+                            <span class="pointer-events-none absolute right-0 bottom-full mb-1.5 px-2 py-1 rounded bg-slate-800 text-white text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-20">
+                              Nota pós-fechamento
+                            </span>
+                          </div>
+
+                          <div class="relative group inline-flex">
+                            <button
+                              @click="openEditExpenseModal(expense)"
+                              aria-label="Editar fechamento"
+                              class="text-slate-400 hover:text-brand-500 transition-colors p-1.5 rounded-lg hover:bg-brand-500/10"
+                            >
+                              <i data-lucide="edit-2" class="w-4 h-4"></i>
+                            </button>
+                            <span class="pointer-events-none absolute right-0 bottom-full mb-1.5 px-2 py-1 rounded bg-slate-800 text-white text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-20">
+                              Editar
+                            </span>
+                          </div>
+
+                          <div class="relative group inline-flex">
+                            <button
+                              @click="confirmDeleteExpense(expense)"
+                              aria-label="Excluir fechamento"
+                              class="text-slate-400 hover:text-red-500 transition-colors p-1.5 rounded-lg hover:bg-red-500/10"
+                            >
+                              <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                            <span class="pointer-events-none absolute right-0 bottom-full mb-1.5 px-2 py-1 rounded bg-slate-800 text-white text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-20">
+                              Excluir
+                            </span>
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   </tbody>
@@ -4175,9 +4739,42 @@
                   class="text-slate-700 dark:text-slate-300 text-sm leading-relaxed"
                 >
                   Tem certeza que deseja excluir
-                  <strong>{{ deleteEntityType === 'invoice' ? formatPeriod(deleteTargetEntity?.period) : deleteTargetEntity?.name }}</strong>? Esta ação não
+                  <strong>{{ deleteEntityType === 'invoice' ? formatPeriod(deleteTargetEntity?.period) : deleteEntityType === 'expense' ? deleteTargetEntity?.month : deleteTargetEntity?.name }}</strong>? Esta ação não
                   poderá ser desfeita.
                 </p>
+
+                <!-- Guard block for expense already absorbed -->
+                <div
+                  v-if="deleteEntityType === 'expense' && !deleteExpenseCheck.allowed"
+                  class="p-4 rounded-xl bg-red-500/10 border border-red-500/25 flex items-start gap-2.5 text-sm text-red-700 dark:text-red-300"
+                >
+                  <i data-lucide="shield-alert" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                  <div>
+                    <p class="font-semibold">Exclusão bloqueada para proteger o histórico</p>
+                    <p class="text-xs mt-1 leading-relaxed">{{ deleteExpenseCheck.reason }}</p>
+                  </div>
+                </div>
+
+                <!-- Consequences summary for COMPETENCIA expense deletion -->
+                <div
+                  v-else-if="deleteEntityType === 'expense' && deleteTargetEntity?.regime === 'COMPETENCIA'"
+                  class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200 space-y-1.5"
+                >
+                  <p class="font-semibold flex items-center gap-1.5">
+                    <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
+                    O que acontece ao confirmar:
+                  </p>
+                  <ul class="list-disc pl-5 space-y-1 leading-relaxed">
+                    <li>Todos os lançamentos na Conta de Provisão ligados a <strong>{{ deleteTargetEntity?.month }}</strong> (provisão, pagamentos e adendos) serão removidos.</li>
+                    <li v-if="Math.abs(deleteTargetEntity?.ajusteCompetenciaAplicado || 0) >= 0.01">
+                      O ajuste de <strong>{{ money(deleteTargetEntity?.ajusteCompetenciaAplicado) }}</strong> absorvido neste mês voltará a ficar pendente para o próximo fechamento.
+                    </li>
+                    <li v-if="(deleteTargetEntity?.creditoAdendosAplicado || 0) > 0">
+                      O crédito de adendos de <strong>{{ money(deleteTargetEntity?.creditoAdendosAplicado) }}</strong> voltará a ficar disponível para o próximo fechamento.
+                    </li>
+                    <li>Faturas pagas vinculadas a este fechamento ficarão desvinculadas.</li>
+                  </ul>
+                </div>
 
                 <div
                   v-if="deleteEntityType !== 'item' && deleteEntityType !== 'expense' && deleteEntityType !== 'invoice'"
@@ -4238,7 +4835,7 @@
               @click="showNewExpenseModal = false"
             ></div>
             <div
-              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-md rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
             >
               <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
                 <div class="flex items-start gap-3 min-w-0">
@@ -4250,7 +4847,7 @@
                       {{ editingExpenseId ? 'Editar Fechamento' : 'Novo Fechamento Mensal' }}
                     </h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      Registre os dados do fechamento mensal do CNPJ.
+                      {{ newExpense.regime === 'COMPETENCIA' ? 'Regime de Competência — reserva o imposto do próprio mês.' : 'Regime de Caixa — lança as guias pagas neste mês.' }}
                     </p>
                   </div>
                 </div>
@@ -4263,8 +4860,42 @@
                 </button>
               </div>
               <div
-                class="p-6 space-y-4 max-h-[60vh] overflow-y-auto scrollbar-hide"
+                class="p-6 space-y-4 max-h-[72vh] overflow-y-auto scrollbar-hide"
               >
+                <!-- Regime selector (only when creating a new closing and reserve is enabled) -->
+                <div
+                  v-if="taxReserve.enabled && !editingExpenseId"
+                  class="grid grid-cols-2 gap-2 p-1 bg-slate-200 dark:bg-slate-800 rounded-xl"
+                >
+                  <button
+                    type="button"
+                    @click="newExpense.regime = 'COMPETENCIA'"
+                    class="py-2 px-3 rounded-lg text-xs font-semibold transition-all"
+                    :class="newExpense.regime === 'COMPETENCIA' ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-300 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                  >
+                    Competência (Padrão)
+                  </button>
+                  <button
+                    type="button"
+                    @click="newExpense.regime = 'CAIXA'"
+                    class="py-2 px-3 rounded-lg text-xs font-semibold transition-all"
+                    :class="newExpense.regime === 'CAIXA' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                  >
+                    Caixa (Legado)
+                  </button>
+                </div>
+
+                <!-- Notice when editing an already conciliated closing -->
+                <div
+                  v-if="isEditingConciliatedExpense"
+                  class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200"
+                >
+                  <i data-lucide="lock" class="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400"></i>
+                  <span>
+                    Este mês já teve as guias conciliadas. Faturamento e alíquota de provisão ficam bloqueados para não divergir do extrato. Para notas extras use <strong>Nota Pós-Fechamento</strong>; para alterar a provisão, desfaça a conciliação primeiro.
+                  </span>
+                </div>
+
                 <div class="relative">
                   <label
                     class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
@@ -4320,11 +4951,12 @@
                     data-money
                     type="text" inputmode="decimal"
                     v-model="newExpense.faturamento"
+                    :disabled="isEditingConciliatedExpense"
                     @blur="formatInputCurrency('newExpense.faturamento')"
-                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                   <div
-                    v-if="unlinkedPaidInvoices.count > 0"
+                    v-if="unlinkedPaidInvoices.count > 0 && !editingExpenseId"
                     class="mt-2 flex items-start gap-2 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg"
                   >
                     <i data-lucide="info" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-500"></i>
@@ -4334,67 +4966,251 @@
                     </span>
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+
+                <!-- COMPETENCIA Fields -->
+                <template v-if="newExpense.regime === 'COMPETENCIA'">
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="block text-sm font-medium text-slate-700 dark:text-slate-400">
+                        Alíquota de Provisão (%)
+                      </label>
+                      <span class="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                        = {{ money(newExpenseCompetenciaPreview.impostoProvisionado) }}
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      v-model.number="newExpense.aliquotaProvisao"
+                      :disabled="isEditingConciliatedExpense"
+                      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1">
+                        Pró-Labore Bruto (R$)
+                      </label>
+                      <input
+                        data-money
+                        type="text" inputmode="decimal"
+                        v-model="newExpense.proLaboreBruto"
+                        @blur="formatInputCurrency('newExpense.proLaboreBruto')"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1">
+                        DARF/INSS Retido (R$)
+                      </label>
+                      <input
+                        data-money
+                        type="text" inputmode="decimal"
+                        v-model="newExpense.darfEstimado"
+                        @blur="formatInputCurrency('newExpense.darfEstimado')"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                  </div>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 -mt-2 leading-relaxed">
+                    O DARF/INSS retido serve apenas para calcular o Pró-Labore Líquido no holerite. O pagamento real da guia sairá da Conta de Provisão no mês seguinte (sem dupla contagem).
+                  </p>
+
+                  <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1">
+                      Custos Cartão da Empresa (R$)
+                    </label>
+                    <input
+                      data-money
+                      type="text" inputmode="decimal"
+                      v-model="newExpense.custos"
+                      @blur="formatInputCurrency('newExpense.custos')"
+                      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    />
+                  </div>
+
+                  <!-- Pending adjustments checkbox (new closing) -->
+                  <div
+                    v-if="!editingExpenseId && (Math.abs(pendingReserveAdjustments.totalConciliationAdjustment) >= 0.01 || pendingReserveAdjustments.totalAddendumCredit > 0)"
+                    class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20"
+                  >
+                    <label class="flex items-start gap-3 cursor-pointer">
+                      <span class="relative flex items-center justify-center shrink-0 mt-0.5">
+                        <input
+                          type="checkbox"
+                          v-model="newExpense.aplicarAjustesPendentes"
+                          class="peer sr-only"
+                        />
+                        <span class="w-4 h-4 rounded border border-indigo-400 bg-white dark:bg-slate-950 peer-checked:bg-brand-600 peer-checked:border-brand-600 transition-colors"></span>
+                        <i data-lucide="check" class="w-3 h-3 text-white absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity"></i>
+                      </span>
+                      <span class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed space-y-1">
+                        <strong class="block text-indigo-800 dark:text-indigo-300">Aplicar ajustes pendentes de meses anteriores</strong>
+                        <span
+                          v-for="item in pendingReserveAdjustments.conciliationItems"
+                          :key="item.sourceId"
+                          class="block"
+                        >
+                          • Conciliação {{ item.month }}:
+                          <strong :class="item.amount > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'">
+                            {{ item.amount > 0 ? '+' : '-' }}{{ money(Math.abs(item.amount)) }}
+                          </strong>
+                          <span class="text-slate-500 dark:text-slate-400">
+                            ({{ item.amount > 0 ? 'sobra devolvida ao lucro' : 'recomposição da reserva' }})
+                          </span>
+                        </span>
+                        <span
+                          v-for="item in pendingReserveAdjustments.addendumItems"
+                          :key="item.addendumId"
+                          class="block"
+                        >
+                          • Adendo {{ item.month }} ({{ item.description }}):
+                          <strong class="text-emerald-700 dark:text-emerald-400">+{{ money(item.amount) }}</strong>
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
+                  <!-- Applied adjustments summary (edit mode) -->
+                  <div
+                    v-else-if="editingExpenseObject && editingExpenseObject.regime === 'COMPETENCIA' && (Math.abs(editingExpenseObject.ajusteCompetenciaAplicado || 0) >= 0.01 || (editingExpenseObject.creditoAdendosAplicado || 0) > 0)"
+                    class="p-3 rounded-xl bg-slate-200/60 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-300 space-y-1"
+                  >
+                    <p class="font-semibold text-slate-800 dark:text-slate-200">Ajustes já aplicados neste fechamento (somente leitura):</p>
+                    <p v-if="Math.abs(editingExpenseObject.ajusteCompetenciaAplicado || 0) >= 0.01">
+                      • Conciliação anterior: <strong>{{ editingExpenseObject.ajusteCompetenciaAplicado > 0 ? '+' : '-' }}{{ money(Math.abs(editingExpenseObject.ajusteCompetenciaAplicado)) }}</strong>
+                    </p>
+                    <p v-if="(editingExpenseObject.creditoAdendosAplicado || 0) > 0">
+                      • Crédito de adendos: <strong>+{{ money(editingExpenseObject.creditoAdendosAplicado) }}</strong>
+                    </p>
+                  </div>
+
+                  <!-- Consequences card: Resumo de Destinação do Caixa -->
+                  <div class="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 space-y-2.5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                      <i data-lucide="clipboard-check" class="w-4 h-4 text-brand-500"></i>
+                      O que acontece ao confirmar (destinação do caixa)
+                    </p>
+                    <div class="space-y-1.5 text-sm">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-600 dark:text-slate-400">
+                          {{ newExpenseCompetenciaPreview.isReserveWithdrawal ? 'Resgatar da Conta de Provisão' : 'Transferir p/ Conta de Provisão' }}
+                        </span>
+                        <span
+                          class="font-semibold"
+                          :class="newExpenseCompetenciaPreview.isReserveWithdrawal ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'"
+                        >
+                          {{ newExpenseCompetenciaPreview.isReserveWithdrawal ? '− ' : '' }}{{ money(Math.abs(newExpenseCompetenciaPreview.transferenciaLiquidaReserva)) }}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-600 dark:text-slate-400">Separar p/ Custos (Cartão)</span>
+                        <span class="font-semibold text-rose-700 dark:text-rose-400">{{ money(newExpenseCompetenciaPreview.custos) }}</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-600 dark:text-slate-400">Transferir Pró-Labore Líq.</span>
+                        <span class="font-semibold text-brand-700 dark:text-brand-300">{{ money(newExpenseCompetenciaPreview.proLaboreLiquido) }}</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-600 dark:text-slate-400">Transferir Antecipação de Lucros</span>
+                        <span class="font-semibold text-emerald-700 dark:text-emerald-400">{{ money(newExpenseCompetenciaPreview.antecipacaoLucros) }}</span>
+                      </div>
+                      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <span class="font-bold text-slate-900 dark:text-white">Lucro Líquido Total (PJ → PF)</span>
+                        <span class="font-black text-indigo-700 dark:text-indigo-400 text-base">{{ money(newExpenseCompetenciaPreview.lucroLiquidoTotal) }}</span>
+                      </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Saldo projetado da reserva: <strong class="text-slate-800 dark:text-slate-200">{{ money(newExpenseCompetenciaPreview.projectedReserveBalance) }}</strong>
+                      </span>
+                      <span
+                        class="font-semibold px-2 py-0.5 rounded-full"
+                        :class="newExpenseCompetenciaPreview.projectedCoverage.status === 'ok' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : newExpenseCompetenciaPreview.projectedCoverage.status === 'warning' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400'"
+                      >
+                        Cobertura: {{ newExpenseCompetenciaPreview.projectedCoverage.ratioPct.toFixed(1) }}%
+                      </span>
+                    </div>
+
+                    <p
+                      v-if="newExpenseCompetenciaPreview.isNegativeProLabore || newExpenseCompetenciaPreview.isNegativeAntecipacao"
+                      class="text-xs text-rose-700 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"
+                    >
+                      Atenção: com os valores informados,
+                      {{ newExpenseCompetenciaPreview.isNegativeProLabore ? 'o Pró-Labore Líquido' : 'a Antecipação de Lucros' }}
+                      ficou negativo. Confira os lançamentos antes de confirmar.
+                    </p>
+                  </div>
+                </template>
+
+                <!-- CAIXA (Legacy) Fields -->
+                <template v-else>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
+                        >DAS (R$)</label
+                      >
+                      <input
+                        data-money
+                        type="text" inputmode="decimal"
+                        v-model="newExpense.das"
+                        @blur="formatInputCurrency('newExpense.das')"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
+                        >DARF (R$)</label
+                      >
+                      <input
+                        data-money
+                        type="text" inputmode="decimal"
+                        v-model="newExpense.darf"
+                        @blur="formatInputCurrency('newExpense.darf')"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label
                       class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
-                      >DAS (R$)</label
+                      >Pró-Labore Bruto (R$)</label
                     >
                     <input
                       data-money
                       type="text" inputmode="decimal"
-                      v-model="newExpense.das"
-                      @blur="formatInputCurrency('newExpense.das')"
+                      v-model="newExpense.proLaboreBruto"
+                      @blur="formatInputCurrency('newExpense.proLaboreBruto')"
                       class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
                     />
                   </div>
                   <div>
                     <label
                       class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
-                      >DARF (R$)</label
+                      >Custos Cartão da Empresa (R$)</label
                     >
                     <input
                       data-money
                       type="text" inputmode="decimal"
-                      v-model="newExpense.darf"
-                      @blur="formatInputCurrency('newExpense.darf')"
+                      v-model="newExpense.custos"
+                      @blur="formatInputCurrency('newExpense.custos')"
                       class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
                     />
                   </div>
-                </div>
-                <div>
-                  <label
-                    class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
-                    >Pró-Labore Bruto (R$)</label
-                  >
-                  <input
-                    data-money
-                    type="text" inputmode="decimal"
-                    v-model="newExpense.proLaboreBruto"
-                    @blur="formatInputCurrency('newExpense.proLaboreBruto')"
-                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  />
-                </div>
-                <div>
-                  <label
-                    class="block text-sm font-medium text-slate-700 dark:text-slate-400 mb-1"
-                    >Custos Cartão da Empresa (R$)</label
-                  >
-                  <input
-                    data-money
-                    type="text" inputmode="decimal"
-                    v-model="newExpense.custos"
-                    @blur="formatInputCurrency('newExpense.custos')"
-                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  />
-                </div>
+                </template>
               </div>
               <div
-                class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end gap-3"
+                class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-wrap items-center justify-end gap-3"
               >
                 <p
                   v-if="monthAlreadyExistsError"
-                  class="text-xs text-red-500 font-medium whitespace-nowrap"
+                  class="text-xs text-red-500 font-medium whitespace-nowrap mr-auto"
                 >
                   Mês/Ano já cadastrado.
                 </p>
@@ -4412,6 +5228,771 @@
                     Salvar Fechamento
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Modal: Tax Reserve Setup -->
+        <transition name="fade">
+          <div
+            v-if="showReserveSetupModal"
+            class="fixed inset-0 z-50 flex items-center justify-center modal-root"
+          >
+            <div
+              class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+              @click="showReserveSetupModal = false"
+            ></div>
+            <div
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+            >
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="landmark" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Configurar Conta de Provisão
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Inicie o Regime de Competência sem alterar seu histórico de caixa.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showReserveSetupModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <div class="p-6 space-y-4 max-h-[72vh] overflow-y-auto scrollbar-hide">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Alíquota Padrão (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      v-model.number="reserveSetupForm.aliquotaProvisaoPadrao"
+                      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Saldo Inicial Reservado (R$)
+                    </label>
+                    <input
+                      data-money
+                      type="text" inputmode="decimal"
+                      v-model="reserveSetupForm.saldoInicial"
+                      @input="syncTransitionAllocatedFromSaldo"
+                      @blur="formatInputCurrency('reserveSetupForm.saldoInicial'); syncTransitionAllocatedFromSaldo()"
+                      placeholder="0,00"
+                      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    Quando a guia real vier menor que o provisionado (sobra):
+                  </label>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      @click="reserveSetupForm.destinoSobraConciliacao = 'DEVOLVER_AO_LUCRO'"
+                      class="text-left p-3 rounded-xl border transition-all"
+                      :class="reserveSetupForm.destinoSobraConciliacao === 'DEVOLVER_AO_LUCRO' ? 'border-brand-500 bg-brand-500/10' : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950'"
+                    >
+                      <span class="block text-xs font-semibold text-slate-900 dark:text-white">Devolver ao lucro</span>
+                      <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Sobra volta ao próximo fechamento; déficit é recomposto.
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="reserveSetupForm.destinoSobraConciliacao = 'MANTER_NA_RESERVA'"
+                      class="text-left p-3 rounded-xl border transition-all"
+                      :class="reserveSetupForm.destinoSobraConciliacao === 'MANTER_NA_RESERVA' ? 'border-brand-500 bg-brand-500/10' : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950'"
+                    >
+                      <span class="block text-xs font-semibold text-slate-900 dark:text-white">Manter na reserva</span>
+                      <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Sobras viram colchão; déficits são absorvidos pelo colchão excedente.
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Transition Liability -->
+                <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/25 space-y-3">
+                  <label class="flex items-start gap-3 cursor-pointer">
+                    <span class="relative flex items-center justify-center shrink-0 mt-0.5">
+                      <input
+                        type="checkbox"
+                        v-model="reserveSetupForm.hasTransitionLiability"
+                        class="peer sr-only"
+                      />
+                      <span class="w-4 h-4 rounded border border-amber-500/60 bg-white dark:bg-slate-950 peer-checked:bg-amber-600 peer-checked:border-amber-600 transition-colors"></span>
+                      <i data-lucide="check" class="w-3 h-3 text-white absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity"></i>
+                    </span>
+                    <span class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <strong class="block text-slate-900 dark:text-white">Existe imposto do último mês ainda a vencer (Passivo de Transição)</strong>
+                      As guias do mês de corte serão debitadas do saldo inicial reservado na conciliação.
+                    </span>
+                  </label>
+
+                  <div v-if="reserveSetupForm.hasTransitionLiability" class="space-y-3 pt-1">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        Mês de Referência
+                      </label>
+                      <input
+                        type="text"
+                        v-model="reserveSetupForm.transitionMonth"
+                        placeholder="Ex.: Dezembro 2026"
+                        class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          Passivo Estimado (R$)
+                        </label>
+                        <input
+                          data-money
+                          type="text" inputmode="decimal"
+                          v-model="reserveSetupForm.transitionEstimatedAmount"
+                          @blur="formatInputCurrency('reserveSetupForm.transitionEstimatedAmount')"
+                          placeholder="1.665,19"
+                          class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Exibido em Passivo Aberto antes de pagar.</p>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          Valor Alocado p/ Transição (R$)
+                        </label>
+                        <input
+                          data-money
+                          type="text" inputmode="decimal"
+                          v-model="reserveSetupForm.transitionAllocatedAmount"
+                          @input="reserveSetupForm.transitionAllocatedTouched = true"
+                          @blur="formatInputCurrency('reserveSetupForm.transitionAllocatedAmount')"
+                          placeholder="1.900,94"
+                          class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Base p/ calcular sobra/déficit na conciliação.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Consequences block -->
+                <div class="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+                  <p class="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="clipboard-check" class="w-4 h-4 text-brand-500"></i>
+                    O que acontece ao confirmar
+                  </p>
+                  <ul class="list-disc pl-5 space-y-1 leading-relaxed">
+                    <li>Todos os fechamentos já salvos permanecem <strong>intocados</strong> em Regime de Caixa.</li>
+                    <li v-if="parseBrCurrency(reserveSetupForm.saldoInicial) > 0">
+                      Será registrado um lançamento de <strong>Saldo Inicial</strong> de <strong>{{ money(parseBrCurrency(reserveSetupForm.saldoInicial)) }}</strong> no extrato da reserva.
+                    </li>
+                    <li v-if="reserveSetupForm.hasTransitionLiability && reserveSetupForm.transitionMonth.trim()">
+                      O mês <strong>{{ reserveSetupForm.transitionMonth }}</strong> entrará em Passivo Aberto por
+                      <strong>{{ money(parseBrCurrency(reserveSetupForm.transitionEstimatedAmount)) }}</strong>,
+                      usando <strong>{{ money(reserveSetupForm.transitionAllocatedAmount !== '' ? parseBrCurrency(reserveSetupForm.transitionAllocatedAmount) : parseBrCurrency(reserveSetupForm.saldoInicial)) }}</strong>
+                      como base na hora de conciliar as guias reais.
+                    </li>
+                    <li>A partir de agora, novos fechamentos abrirão por padrão no modo <strong>Competência</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end gap-3">
+                <button
+                  @click="showReserveSetupModal = false"
+                  class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  @click="saveReserveSetup"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 transition-colors shadow"
+                >
+                  Ativar Conta de Provisão
+                </button>
+              </div>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Modal: Reconcile Guides (DAS + DARF) -->
+        <transition name="fade">
+          <div
+            v-if="showReconcileModal"
+            class="fixed inset-0 z-50 flex items-center justify-center modal-root"
+          >
+            <div
+              class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+              @click="showReconcileModal = false"
+            ></div>
+            <div
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+            >
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="file-check-2" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Conciliar Guias — {{ reconcileTargetLabel }}
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {{ reconcileTargetType === 'transition' ? 'Debita as guias do mês de corte da reserva inicial.' : 'Debita DAS e DARF reais da Conta de Provisão.' }}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showReconcileModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <div v-if="reconcilePreview" class="p-6 space-y-4 max-h-[72vh] overflow-y-auto scrollbar-hide">
+                <div class="p-3.5 rounded-xl bg-slate-200/70 dark:bg-slate-800/70 flex items-center justify-between gap-3 text-sm">
+                  <span class="text-slate-600 dark:text-slate-300">
+                    {{ reconcileTargetType === 'transition' ? 'Base alocada p/ esta transição' : 'Total provisionado p/ este mês' }}
+                  </span>
+                  <strong class="text-slate-900 dark:text-white text-base">
+                    {{ money(reconcilePreview.provisionedAmount) }}
+                  </strong>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      DAS Real (R$)
+                    </label>
+                    <input
+                      data-money
+                      type="text" inputmode="decimal"
+                      v-model="reconcileForm.das"
+                      @blur="formatInputCurrency('reconcileForm.das')"
+                      placeholder="0,00"
+                      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      DARF Real (R$)
+                    </label>
+                    <input
+                      data-money
+                      type="text" inputmode="decimal"
+                      v-model="reconcileForm.darf"
+                      @blur="formatInputCurrency('reconcileForm.darf')"
+                      placeholder="0,00"
+                      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Data do Pagamento
+                  </label>
+                  <input
+                    type="date"
+                    v-model="reconcileForm.date"
+                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <!-- Consequences block -->
+                <div class="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                      <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                      O que acontece ao confirmar
+                    </p>
+                    <span
+                      class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                      :class="reconciliationOutcomeMeta(reconcilePreview.outcome).tone === 'emerald' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : reconciliationOutcomeMeta(reconcilePreview.outcome).tone === 'amber' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400'"
+                    >
+                      {{ reconciliationOutcomeMeta(reconcilePreview.outcome).badge }}
+                    </span>
+                  </div>
+
+                  <div class="space-y-1.5 text-sm">
+                    <div class="flex items-center justify-between">
+                      <span class="text-slate-600 dark:text-slate-400">Débito na Conta de Provisão</span>
+                      <span class="font-semibold text-rose-700 dark:text-rose-400">− {{ money(reconcilePreview.impostoRealTotal) }}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-slate-600 dark:text-slate-400">Diferença (Base − Guias Reais)</span>
+                      <span
+                        class="font-bold"
+                        :class="reconcilePreview.diferencaConciliacao >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'"
+                      >
+                        {{ reconcilePreview.diferencaConciliacao >= 0 ? '+' : '-' }}{{ money(Math.abs(reconcilePreview.diferencaConciliacao)) }}
+                      </span>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                      <span class="text-slate-500 dark:text-slate-400">Saldo projetado da reserva</span>
+                      <strong class="text-slate-900 dark:text-white">
+                        {{ money(reconcilePreview.reserveBalanceAfter) }}
+                        <span class="font-normal text-slate-500">({{ reconcilePreview.coverageAfter.ratioPct.toFixed(1) }}%)</span>
+                      </strong>
+                    </div>
+                  </div>
+
+                  <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 rounded-lg p-3">
+                    <template v-if="reconcilePreview.outcome === 'EXATO'">
+                      O valor pago bate exatamente com o reservado. Nenhum ajuste será necessário no próximo fechamento.
+                    </template>
+                    <template v-else-if="reconcilePreview.outcome === 'SOBRA_PROXIMO_FECHAMENTO'">
+                      Sobraram <strong>{{ money(reconcilePreview.ajustePendenteValor) }}</strong> na reserva. Pela política <em>Devolver ao lucro</em>, este valor ficará disponível para somar ao lucro no próximo fechamento.
+                    </template>
+                    <template v-else-if="reconcilePreview.outcome === 'SOBRA_MANTIDA_NA_RESERVA'">
+                      Sobraram <strong>{{ money(reconcilePreview.diferencaConciliacao) }}</strong>. Pela política <em>Manter na reserva</em>, o valor permanece como colchão de segurança (nenhum ajuste no lucro).
+                    </template>
+                    <template v-else-if="reconcilePreview.outcome === 'DEFICIT_ABSORVIDO_PELA_RESERVA'">
+                      As guias vieram <strong>{{ money(reconcilePreview.absorbedByCushion) }}</strong> acima da base, mas o colchão excedente da reserva absorve 100% mantendo a cobertura em {{ reconcilePreview.coverageAfter.ratioPct.toFixed(1) }}%. Nenhum desconto será feito no próximo lucro.
+                    </template>
+                    <template v-else-if="reconcilePreview.outcome === 'DEFICIT_PARCIALMENTE_ABSORVIDO'">
+                      O colchão da reserva absorve <strong>{{ money(reconcilePreview.absorbedByCushion) }}</strong>; apenas os <strong>{{ money(Math.abs(reconcilePreview.ajustePendenteValor)) }}</strong> restantes serão recompostos no próximo fechamento para voltar a 100% de cobertura.
+                    </template>
+                    <template v-else>
+                      Faltaram <strong>{{ money(Math.abs(reconcilePreview.ajustePendenteValor)) }}</strong> na reserva. No próximo fechamento, esse valor será abatido do lucro e devolvido à Conta de Provisão para recompor o saldo.
+                    </template>
+                  </p>
+                </div>
+
+                <!-- Undo warning if already conciliated & locked -->
+                <div
+                  v-if="((reconcileTargetType === 'expense' && reconcileTargetExpense?.status === 'CONCILIADO') || (reconcileTargetType === 'transition' && taxReserve.transitionLiability?.status === 'CONCILIADO')) && !canUndoCurrentReconciliation.allowed"
+                  class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200"
+                >
+                  {{ canUndoCurrentReconciliation.reason }}
+                </div>
+              </div>
+
+              <div class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-wrap items-center justify-end gap-3">
+                <button
+                  v-if="canUndoCurrentReconciliation.allowed"
+                  @click="undoReconciliation()"
+                  class="mr-auto px-3 py-2 rounded-lg text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                >
+                  Desfazer conciliação
+                </button>
+                <button
+                  @click="showReconcileModal = false"
+                  class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  @click="saveReconciliation"
+                  :disabled="((reconcileTargetType === 'expense' && reconcileTargetExpense?.status === 'CONCILIADO') || (reconcileTargetType === 'transition' && taxReserve.transitionLiability?.status === 'CONCILIADO')) && !canUndoCurrentReconciliation.allowed"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow"
+                >
+                  Confirmar Conciliação
+                </button>
+              </div>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Modal: Tax Reserve Ledger -->
+        <transition name="fade">
+          <div
+            v-if="showReserveLedgerModal"
+            class="fixed inset-0 z-50 flex items-center justify-center modal-root"
+          >
+            <div
+              class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+              @click="showReserveLedgerModal = false"
+            ></div>
+            <div
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-2xl rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+            >
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Extrato da Conta de Provisão
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Histórico auditável de aportes, provisões, pagamentos de guias e ajustes.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showReserveLedgerModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <div class="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto scrollbar-hide">
+                <!-- Summary strip -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Saldo Atual</span>
+                    <p class="text-lg font-bold mt-0.5" :class="reserveBalance < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'">
+                      {{ money(reserveBalance) }}
+                    </p>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Passivo Aberto</span>
+                    <p class="text-lg font-bold text-amber-700 dark:text-amber-400 mt-0.5">{{ money(openTaxLiability) }}</p>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Cobertura</span>
+                    <p class="text-lg font-bold mt-0.5"
+                       :class="reserveCoverage.status === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : reserveCoverage.status === 'warning' ? 'text-amber-700 dark:text-amber-400' : 'text-rose-700 dark:text-rose-400'">
+                      {{ reserveCoverage.ratioPct.toFixed(1) }}% · {{ reserveCoverage.label }}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Transition status row -->
+                <div
+                  v-if="taxReserve.transitionLiability && taxReserve.transitionLiability.enabled"
+                  class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs"
+                  :class="taxReserve.transitionLiability.status === 'CONCILIADO' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-900 dark:text-emerald-200' : 'bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200'"
+                >
+                  <div>
+                    <strong>Passivo de transição ({{ taxReserve.transitionLiability.month }}):</strong>
+                    {{ taxReserve.transitionLiability.status === 'CONCILIADO' ? 'Conciliado' : 'Pendente' }}
+                    <span v-if="taxReserve.transitionLiability.status === 'CONCILIADO'">
+                      — Pago {{ money((taxReserve.transitionLiability.dasReal || 0) + (taxReserve.transitionLiability.darfReal || 0)) }}
+                    </span>
+                  </div>
+                  <button
+                    @click="showReserveLedgerModal = false; openReconcileModal('transition')"
+                    class="font-semibold underline hover:no-underline"
+                  >
+                    {{ taxReserve.transitionLiability.status === 'CONCILIADO' ? 'Revisar / Desfazer' : 'Conciliar agora' }}
+                  </button>
+                </div>
+
+                <!-- Manual movement toggle & form -->
+                <div>
+                  <button
+                    @click="toggleReserveManualForm"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <span><i data-lucide="plus" class="w-4 h-4"></i></span>
+                    <span>{{ showReserveManualForm ? 'Fechar lançamento manual' : 'Lançamento Manual' }}</span>
+                  </button>
+
+                  <div
+                    v-if="showReserveManualForm"
+                    class="mt-3 p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 space-y-3"
+                  >
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo</label>
+                        <select
+                          v-model="reserveManualForm.direction"
+                          class="w-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        >
+                          <option value="credit">Aporte / Rendimento (+)</option>
+                          <option value="debit">Retirada / Ajuste (−)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Valor (R$)</label>
+                        <input
+                          data-money
+                          type="text" inputmode="decimal"
+                          v-model="reserveManualForm.amount"
+                          @blur="formatInputCurrency('reserveManualForm.amount')"
+                          placeholder="0,00"
+                          class="w-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Data</label>
+                        <input
+                          type="date"
+                          v-model="reserveManualForm.date"
+                          class="w-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição (obrigatória)</label>
+                      <input
+                        type="text"
+                        v-model="reserveManualForm.description"
+                        placeholder="Ex.: Rendimento CDB da reserva ou ajuste de extrato"
+                        class="w-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div
+                      v-if="reserveManualPreview.amount > 0"
+                      class="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span>Ao confirmar: saldo vai para <strong>{{ money(reserveManualPreview.projectedBalance) }}</strong></span>
+                      <span>Cobertura: <strong>{{ reserveManualPreview.projectedCoverage.ratioPct.toFixed(1) }}%</strong></span>
+                    </div>
+                    <div class="flex justify-end">
+                      <button
+                        @click="saveReserveManualMovement"
+                        :disabled="reserveManualPreview.amount <= 0 || !reserveManualForm.description.trim()"
+                        class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        Registrar Lançamento
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Ledger table -->
+                <div class="bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+                  <div
+                    v-if="sortedReserveMovements.length === 0"
+                    class="p-8 text-center text-sm text-slate-500 dark:text-slate-400"
+                  >
+                    Nenhuma movimentação registrada na Conta de Provisão ainda.
+                  </div>
+                  <table v-else class="w-full min-w-[540px] text-xs text-left">
+                    <thead class="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th class="px-4 py-3">Data</th>
+                        <th class="px-3 py-3">Tipo</th>
+                        <th class="px-3 py-3">Descrição</th>
+                        <th class="px-4 py-3 text-right">Valor</th>
+                        <th class="px-3 py-3 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tr v-for="mov in sortedReserveMovements" :key="mov.id">
+                        <td class="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-400">{{ formatDate(mov.date) }}</td>
+                        <td class="px-3 py-3 whitespace-nowrap">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" :class="ledgerTypeMeta(mov.type).cls">
+                            {{ ledgerTypeMeta(mov.type).label }}
+                          </span>
+                        </td>
+                        <td class="px-3 py-3 text-slate-800 dark:text-slate-200">{{ maskMoneyInText(mov.description) }}</td>
+                        <td class="px-4 py-3 text-right font-semibold whitespace-nowrap"
+                            :class="mov.amount >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'">
+                          {{ mov.amount >= 0 ? '+' : '-' }}{{ money(Math.abs(mov.amount)) }}
+                        </td>
+                        <td class="px-3 py-3 text-right">
+                          <button
+                            v-if="canDeleteLedgerMovement(mov)"
+                            @click="deleteReserveManualMovement(mov)"
+                            aria-label="Excluir lançamento manual"
+                            class="text-slate-400 hover:text-red-500 transition-colors p-1"
+                          >
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Modal: Post-closing Addendum (Notas Pós-Fechamento) -->
+        <transition name="fade">
+          <div
+            v-if="showAddendumModal"
+            class="fixed inset-0 z-50 flex items-center justify-center modal-root"
+          >
+            <div
+              class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+              @click="showAddendumModal = false"
+            ></div>
+            <div
+              class="bg-slate-50 dark:bg-slate-900 border border-slate-400 dark:border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden modal-panel"
+            >
+              <div class="p-5 sm:p-6 border-b border-slate-300 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="file-plus-2" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-slate-900 dark:text-white leading-tight">
+                      Notas Pós-Fechamento — {{ addendumTargetExpense?.month }}
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Atualiza o RBT12 e a provisão sem alterar os saques já feitos no mês.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="showAddendumModal = false"
+                  aria-label="Fechar"
+                  class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 mt-0.5"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <div v-if="addendumTargetExpense" class="p-6 space-y-4 max-h-[72vh] overflow-y-auto scrollbar-hide">
+                <!-- Existing addendums -->
+                <div v-if="(addendumTargetExpense.adendos || []).length > 0" class="space-y-2">
+                  <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Adendos já registrados</p>
+                  <div
+                    v-for="ad in addendumTargetExpense.adendos"
+                    :key="ad.id"
+                    class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 text-xs"
+                  >
+                    <div class="min-w-0">
+                      <p class="font-semibold text-slate-900 dark:text-white">
+                        {{ money(ad.faturamentoExtra) }} — {{ ad.description }}
+                      </p>
+                      <p class="text-slate-500 dark:text-slate-400 mt-0.5">
+                        {{ formatDate(ad.date) }}
+                        <span v-if="ad.impostoProvisionadoExtra > 0"> · Provisão: {{ money(ad.impostoProvisionadoExtra) }}</span>
+                        <span v-if="ad.destinoSaldoLiquido === 'APENAS_RBT12'"> · Apenas RBT12</span>
+                        <span v-else-if="ad.destinoSaldoLiquido === 'MANTER_NA_RESERVA'"> · Líq. na reserva</span>
+                        <span v-else> · Líq. próx. fechamento ({{ money(ad.saldoLiquido) }})</span>
+                      </p>
+                    </div>
+                    <button
+                      v-if="!ad.aplicadoNoFechamentoId"
+                      @click="deleteClosingAddendum(addendumTargetExpense, ad)"
+                      aria-label="Excluir adendo"
+                      class="text-slate-400 hover:text-red-500 transition-colors p-1 shrink-0"
+                    >
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <span v-else class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shrink-0">
+                      Aplicado
+                    </span>
+                  </div>
+                </div>
+
+                <!-- New addendum form -->
+                <div class="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Novo Adendo</p>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Data</label>
+                      <input
+                        type="date"
+                        v-model="addendumForm.date"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Valor das Notas (R$)</label>
+                      <input
+                        data-money
+                        type="text" inputmode="decimal"
+                        v-model="addendumForm.faturamentoExtra"
+                        @blur="formatInputCurrency('addendumForm.faturamentoExtra')"
+                        placeholder="0,00"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição</label>
+                    <input
+                      type="text"
+                      v-model="addendumForm.description"
+                      placeholder="Ex.: 3 notas emitidas após fechamento"
+                      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    />
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Destino do Saldo Líquido</label>
+                      <select
+                        v-model="addendumForm.destinoSaldoLiquido"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      >
+                        <option value="PROXIMO_FECHAMENTO">Transferir p/ próximo fechamento</option>
+                        <option value="MANTER_NA_RESERVA">Manter na Conta de Provisão</option>
+                        <option value="APENAS_RBT12">Apenas contabilizar no RBT12</option>
+                      </select>
+                    </div>
+                    <div v-if="addendumForm.destinoSaldoLiquido !== 'APENAS_RBT12'">
+                      <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Alíquota de Provisão (%)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        v-model.number="addendumForm.aliquotaAplicada"
+                        class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Consequences block -->
+                <div
+                  v-if="addendumPreview.faturamentoExtra > 0"
+                  class="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 space-y-1.5"
+                >
+                  <p class="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="clipboard-check" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+                    O que acontece ao confirmar
+                  </p>
+                  <ul class="list-disc pl-5 space-y-1 leading-relaxed">
+                    <li>Os saques já realizados em <strong>{{ addendumTargetExpense.month }}</strong> não serão alterados.</li>
+                    <li v-if="addendumPreview.inRbt12Window">
+                      Seu RBT12 passará de <strong>{{ money(rbt12Summary.total) }}</strong> para <strong>{{ money(addendumPreview.projectedRbt12) }}</strong>.
+                    </li>
+                    <li v-if="addendumForm.destinoSaldoLiquido === 'APENAS_RBT12'">
+                      Nenhum movimento será lançado na Conta de Provisão (ideal para evitar duplicidade com saldo inicial).
+                    </li>
+                    <template v-else>
+                      <li>
+                        Provisão de imposto de <strong>+{{ money(addendumPreview.impostoProvisionadoExtra) }}</strong> entra na Conta de Provisão.
+                      </li>
+                      <li v-if="addendumForm.destinoSaldoLiquido === 'PROXIMO_FECHAMENTO'">
+                        O saldo líquido de <strong>{{ money(addendumPreview.saldoLiquido) }}</strong> ficará disponível para somar ao próximo fechamento.
+                      </li>
+                      <li v-else>
+                        O saldo líquido de <strong>{{ money(addendumPreview.saldoLiquido) }}</strong> também entrará na Conta de Provisão como aporte.
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="p-6 border-t border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-end gap-3">
+                <button
+                  @click="showAddendumModal = false"
+                  class="px-4 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:text-white transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  @click="saveClosingAddendum"
+                  :disabled="addendumPreview.faturamentoExtra <= 0"
+                  class="px-5 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow"
+                >
+                  Registrar Adendo
+                </button>
               </div>
             </div>
           </div>

@@ -28,6 +28,30 @@ import {
   validateEmission,
   invoiceFileName,
 } from "./invoice.js";
+import {
+  roundMoney,
+  todayLocalISO,
+  shortMonthLabel,
+  defaultTaxReserve,
+  normalizeTaxReserve,
+  normalizeExpenseClosing,
+  getExpenseAddendumRevenue,
+  getExpenseTotalRevenue,
+  getExpenseAddendumTax,
+  getExpenseProvisionTotal,
+  getExpenseEffectiveTax,
+  getExpenseTotalNetProfit,
+  calculateReserveBalance,
+  calculateOpenTaxLiability,
+  calculateCoverage,
+  calculateRbt12,
+  computeReconciliationResult,
+  getPendingAdjustments,
+  computeCompetenciaPreview,
+  canDeleteExpense,
+  canUndoReconciliation,
+  canDeleteLedgerMovement,
+} from "./tax-reserve.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCXG1lmJacdOFfr4zZTkz5lHaA9oGk6NJo",
@@ -125,6 +149,7 @@ const app = createApp({
       showIssuerBank: false,
       clients: [],
       expensesHistory: [],
+      taxReserve: defaultTaxReserve(),
 
       selectedClientId: null,
       openServiceMenuId: null,
@@ -185,11 +210,53 @@ const app = createApp({
       newExpense: {
         month: "",
         rawMonth: "",
+        regime: "CAIXA",
         faturamento: null,
         das: null,
         darf: null,
+        aliquotaProvisao: 9.2,
+        darfEstimado: null,
         proLaboreBruto: null,
         custos: null,
+        aplicarAjustesPendentes: true,
+      },
+
+      // Tax Reserve Modals (UI-only, not persisted)
+      showReserveSetupModal: false,
+      reserveSetupForm: {
+        saldoInicial: "",
+        aliquotaProvisaoPadrao: 9.2,
+        destinoSobraConciliacao: "DEVOLVER_AO_LUCRO",
+        hasTransitionLiability: true,
+        transitionMonth: "",
+        transitionEstimatedAmount: "",
+        transitionAllocatedAmount: "",
+        transitionAllocatedTouched: false,
+      },
+      showReconcileModal: false,
+      reconcileTargetType: null, // 'expense' | 'transition'
+      reconcileTargetId: null,
+      reconcileForm: {
+        das: "",
+        darf: "",
+        date: "",
+      },
+      showReserveLedgerModal: false,
+      showReserveManualForm: false,
+      reserveManualForm: {
+        direction: "credit",
+        amount: "",
+        date: "",
+        description: "",
+      },
+      showAddendumModal: false,
+      addendumExpenseId: null,
+      addendumForm: {
+        date: "",
+        description: "",
+        faturamentoExtra: "",
+        aliquotaAplicada: 9.2,
+        destinoSaldoLiquido: "PROXIMO_FECHAMENTO",
       },
 
       // Delete Confirmation Modal
@@ -416,10 +483,12 @@ const app = createApp({
     },
     isDeleteConfirmed() {
       if (!this.deleteTargetEntity) return false;
-      // Items, expenses, and invoices do not require string confirmation
+      if (this.deleteEntityType === "expense") {
+        return this.deleteExpenseCheck.allowed;
+      }
+      // Items and invoices do not require string confirmation
       if (
         this.deleteEntityType === "item" ||
-        this.deleteEntityType === "expense" ||
         this.deleteEntityType === "invoice"
       )
         return true;
@@ -427,6 +496,12 @@ const app = createApp({
         this.deleteConfirmationInput.trim() ===
         this.deleteTargetEntity.name.trim()
       );
+    },
+    deleteExpenseCheck() {
+      if (this.deleteEntityType !== "expense" || !this.deleteTargetEntity) {
+        return { allowed: true, reason: "" };
+      }
+      return canDeleteExpense(this.deleteTargetEntity, this.expensesHistory);
     },
     dashboardTotalClients() {
       return this.clients.length;
@@ -530,36 +605,232 @@ const app = createApp({
       });
       return { count, total };
     },
-  },
-  watch: {
-    currentView(newVal) {
-      if (newVal === "dashboard") {
-        this.$nextTick(() => {
-          this.$nextTick(() => {
-            this.renderExpenseChart();
-          });
+    isReserveConfigured() {
+      return (
+        (this.taxReserve.movements || []).length > 0 ||
+        Boolean(this.taxReserve.transitionLiability)
+      );
+    },
+    reserveBalance() {
+      return calculateReserveBalance(this.taxReserve.movements);
+    },
+    openTaxLiability() {
+      return calculateOpenTaxLiability(this.expensesHistory, this.taxReserve);
+    },
+    reserveCoverage() {
+      return calculateCoverage(this.reserveBalance, this.openTaxLiability);
+    },
+    rbt12Summary() {
+      return calculateRbt12(
+        this.sortedExpensesHistory,
+        this.taxReserve.rbt12Limit,
+        this.taxReserve.rbt12AlertPct,
+      );
+    },
+    pendingReserveAdjustments() {
+      return getPendingAdjustments(this.expensesHistory, this.taxReserve);
+    },
+    sortedReserveMovements() {
+      return [...(this.taxReserve.movements || [])].sort((a, b) => {
+        const byDate = (b.date || "").localeCompare(a.date || "");
+        if (byDate !== 0) return byDate;
+        return (b.timestamp || 0) - (a.timestamp || 0);
+      });
+    },
+    lastReserveMovement() {
+      return this.sortedReserveMovements[0] || null;
+    },
+    openCompetenciaCount() {
+      let count = this.expensesHistory.filter(
+        (e) => e.regime === "COMPETENCIA" && e.status === "PROVISIONADO",
+      ).length;
+      if (
+        this.taxReserve.transitionLiability?.enabled &&
+        this.taxReserve.transitionLiability.status === "PENDENTE"
+      ) {
+        count += 1;
+      }
+      return count;
+    },
+    editingExpenseObject() {
+      if (!this.editingExpenseId) return null;
+      return (
+        this.expensesHistory.find((e) => e.id === this.editingExpenseId) || null
+      );
+    },
+    isEditingConciliatedExpense() {
+      return Boolean(
+        this.editingExpenseObject &&
+          this.editingExpenseObject.regime === "COMPETENCIA" &&
+          this.editingExpenseObject.status === "CONCILIADO",
+      );
+    },
+    newExpenseCompetenciaPreview() {
+      const editing = this.editingExpenseObject;
+      const isEditingComp = editing && editing.regime === "COMPETENCIA";
+      const faturamento = this.isEditingConciliatedExpense
+        ? Number(editing.faturamento || 0)
+        : this.parseBrCurrency(this.newExpense.faturamento);
+      const aliquotaProvisao = this.isEditingConciliatedExpense
+        ? Number(editing.aliquotaProvisao || 0)
+        : Number(this.newExpense.aliquotaProvisao) || 0;
+      const custos = this.parseBrCurrency(this.newExpense.custos);
+      const proLaboreBruto = this.parseBrCurrency(this.newExpense.proLaboreBruto);
+      const darfEstimado = this.parseBrCurrency(this.newExpense.darfEstimado);
+
+      const ajusteCompetencia = isEditingComp
+        ? Number(editing.ajusteCompetenciaAplicado || 0)
+        : this.newExpense.aplicarAjustesPendentes
+          ? this.pendingReserveAdjustments.totalConciliationAdjustment
+          : 0;
+      const creditoAdendos = isEditingComp
+        ? Number(editing.creditoAdendosAplicado || 0)
+        : this.newExpense.aplicarAjustesPendentes
+          ? this.pendingReserveAdjustments.totalAddendumCredit
+          : 0;
+
+      // In edit mode for a PROVISIONADO closing, exclude its own existing provision from the baseline
+      let baseBalance = this.reserveBalance;
+      let baseLiability = this.openTaxLiability;
+      if (isEditingComp && editing.status === "PROVISIONADO") {
+        const ownProvision = Number(editing.impostoProvisionado || 0);
+        baseBalance = roundMoney(baseBalance - ownProvision + ajusteCompetencia);
+        baseLiability = roundMoney(Math.max(0, baseLiability - ownProvision));
+      }
+
+      return computeCompetenciaPreview({
+        faturamento,
+        aliquotaProvisao,
+        custos,
+        proLaboreBruto,
+        darfEstimado,
+        ajusteCompetencia,
+        creditoAdendos,
+        currentReserveBalance: baseBalance,
+        currentOpenLiability: baseLiability,
+      });
+    },
+    reconcileTargetExpense() {
+      if (this.reconcileTargetType !== "expense" || !this.reconcileTargetId) {
+        return null;
+      }
+      return (
+        this.expensesHistory.find((e) => e.id === this.reconcileTargetId) || null
+      );
+    },
+    reconcileTargetLabel() {
+      if (this.reconcileTargetType === "transition") {
+        return this.taxReserve.transitionLiability?.month || "Passivo de Transição";
+      }
+      return this.reconcileTargetExpense?.month || "";
+    },
+    reconcilePreview() {
+      const dasReal = this.parseBrCurrency(this.reconcileForm.das);
+      const darfReal = this.parseBrCurrency(this.reconcileForm.darf);
+      const policy = this.taxReserve.destinoSobraConciliacao;
+
+      if (this.reconcileTargetType === "transition") {
+        const tl = this.taxReserve.transitionLiability;
+        if (!tl) return null;
+        const previousDebit = (this.taxReserve.movements || [])
+          .filter((m) => m.fechamentoId === "__transition__" && m.type === "DEBITO_GUIA")
+          .reduce((sum, m) => sum + (Number(m.amount) || 0), 0);
+        const currentBalanceWithoutPrevDebit = roundMoney(this.reserveBalance - previousDebit);
+        const openLiabilityAfterThis =
+          tl.status === "PENDENTE"
+            ? roundMoney(Math.max(0, this.openTaxLiability - Number(tl.estimatedAmount || 0)))
+            : this.openTaxLiability;
+        const provisionedAmount = roundMoney(tl.allocatedAmount ?? tl.estimatedAmount ?? 0);
+        return computeReconciliationResult({
+          provisionedAmount,
+          dasReal,
+          darfReal,
+          policy,
+          currentReserveBalance: currentBalanceWithoutPrevDebit,
+          openLiabilityAfterThis,
         });
       }
+
+      const exp = this.reconcileTargetExpense;
+      if (!exp) return null;
+      const previousDebit = (this.taxReserve.movements || [])
+        .filter((m) => m.fechamentoId === exp.id && m.type === "DEBITO_GUIA")
+        .reduce((sum, m) => sum + (Number(m.amount) || 0), 0);
+      const currentBalanceWithoutPrevDebit = roundMoney(this.reserveBalance - previousDebit);
+      const provisionedAmount = getExpenseProvisionTotal(exp);
+      const openLiabilityAfterThis =
+        exp.status === "PROVISIONADO"
+          ? roundMoney(Math.max(0, this.openTaxLiability - provisionedAmount))
+          : this.openTaxLiability;
+      return computeReconciliationResult({
+        provisionedAmount,
+        dasReal,
+        darfReal,
+        policy,
+        currentReserveBalance: currentBalanceWithoutPrevDebit,
+        openLiabilityAfterThis,
+      });
     },
-    selectedClientId(newVal) {
-      if (newVal === null && this.currentView === "dashboard") {
-        this.$nextTick(() => {
-          this.$nextTick(() => {
-            this.renderExpenseChart();
-          });
-        });
+    canUndoCurrentReconciliation() {
+      if (this.reconcileTargetType === "transition") {
+        const tl = this.taxReserve.transitionLiability;
+        if (!tl || tl.status !== "CONCILIADO") return { allowed: false, reason: "" };
+        return canUndoReconciliation(tl, this.expensesHistory);
       }
+      const exp = this.reconcileTargetExpense;
+      if (!exp || exp.status !== "CONCILIADO") return { allowed: false, reason: "" };
+      return canUndoReconciliation(exp, this.expensesHistory);
     },
-    expensesHistory: {
-      deep: true,
-      handler() {
-        if (this.currentView === "dashboard") {
-          this.$nextTick(() => {
-            this.renderExpenseChart();
-          });
-        }
-      }
-    }
+    addendumTargetExpense() {
+      if (!this.addendumExpenseId) return null;
+      return (
+        this.expensesHistory.find((e) => e.id === this.addendumExpenseId) || null
+      );
+    },
+    addendumPreview() {
+      const faturamentoExtra = this.parseBrCurrency(this.addendumForm.faturamentoExtra);
+      const aliq =
+        this.addendumForm.destinoSaldoLiquido === "APENAS_RBT12"
+          ? 0
+          : Math.max(0, Number(this.addendumForm.aliquotaAplicada) || 0);
+      const impostoProvisionadoExtra = roundMoney(faturamentoExtra * (aliq / 100));
+      const saldoLiquido =
+        this.addendumForm.destinoSaldoLiquido === "APENAS_RBT12"
+          ? 0
+          : roundMoney(faturamentoExtra - impostoProvisionadoExtra);
+      const target = this.addendumTargetExpense;
+      const inRbt12Window = target
+        ? this.sortedExpensesHistory.slice(0, 12).some((e) => e.id === target.id)
+        : false;
+      const projectedRbt12 = inRbt12Window
+        ? roundMoney(this.rbt12Summary.total + faturamentoExtra)
+        : this.rbt12Summary.total;
+      const reserveDelta =
+        this.addendumForm.destinoSaldoLiquido === "MANTER_NA_RESERVA"
+          ? roundMoney(impostoProvisionadoExtra + saldoLiquido)
+          : impostoProvisionadoExtra;
+      return {
+        faturamentoExtra,
+        aliquotaAplicada: roundMoney(aliq),
+        impostoProvisionadoExtra,
+        saldoLiquido,
+        inRbt12Window,
+        projectedRbt12,
+        reserveDelta,
+        projectedReserveBalance: roundMoney(this.reserveBalance + reserveDelta),
+      };
+    },
+    reserveManualPreview() {
+      const rawAmount = Math.abs(this.parseBrCurrency(this.reserveManualForm.amount));
+      const delta = this.reserveManualForm.direction === "debit" ? -rawAmount : rawAmount;
+      const projectedBalance = roundMoney(this.reserveBalance + delta);
+      return {
+        amount: rawAmount,
+        delta: roundMoney(delta),
+        projectedBalance,
+        projectedCoverage: calculateCoverage(projectedBalance, this.openTaxLiability),
+      };
+    },
   },
   methods: {
     switchView(view) {
@@ -804,6 +1075,12 @@ const app = createApp({
     money(value) {
       return this.hideValues ? "R$ ••••" : this.formatCurrency(value);
     },
+    maskMoneyInText(text) {
+      if (!text) return "";
+      return this.hideValues
+        ? String(text).replace(/R\$\s?[\d.,-]+/g, "R$ ••••")
+        : text;
+    },
     toggleValues() {
       this.hideValues = !this.hideValues;
       try {
@@ -815,7 +1092,8 @@ const app = createApp({
     parseBrCurrency(val) {
       if (!val) return 0;
       if (typeof val === 'number') return val;
-      let str = String(val).trim();
+      let str = String(val).replace(/R\$/gi, '').replace(/\s+/g, '').trim();
+      if (!str) return 0;
       if (str.includes('.') && str.includes(',')) {
          str = str.replace(/\./g, '').replace(',', '.');
       } else if (str.includes(',')) {
@@ -1096,9 +1374,37 @@ const app = createApp({
           }
         }
       } else if (this.deleteEntityType === "expense") {
+        const check = canDeleteExpense(this.deleteTargetEntity, this.expensesHistory);
+        if (!check.allowed) {
+          this.deleteError = true;
+          return;
+        }
         const deletedId = this.deleteTargetEntity.id;
         this.expensesHistory = this.expensesHistory.filter(
           (e) => e.id !== deletedId,
+        );
+        // Release any adjustments/addendums that had been absorbed by this fechamento
+        this.expensesHistory.forEach((e) => {
+          if (e.ajusteAplicadoNoFechamentoId === deletedId) {
+            e.ajusteAplicadoNoFechamentoId = null;
+          }
+          if (Array.isArray(e.adendos)) {
+            e.adendos.forEach((a) => {
+              if (a.aplicadoNoFechamentoId === deletedId) {
+                a.aplicadoNoFechamentoId = null;
+              }
+            });
+          }
+        });
+        if (
+          this.taxReserve.transitionLiability &&
+          this.taxReserve.transitionLiability.ajusteAplicadoNoFechamentoId === deletedId
+        ) {
+          this.taxReserve.transitionLiability.ajusteAplicadoNoFechamentoId = null;
+        }
+        // Remove ledger movements linked to this fechamento
+        this.taxReserve.movements = (this.taxReserve.movements || []).filter(
+          (m) => m.fechamentoId !== deletedId,
         );
         // Unlink any invoices that were tied to this fechamento
         this.clients.forEach(c => {
@@ -1110,6 +1416,7 @@ const app = createApp({
             });
           });
         });
+        this.saveData();
       } else if (this.deleteEntityType === "invoice") {
         const client = this.clients.find(c => c.id === this.selectedClientId);
         if (client) {
@@ -1123,6 +1430,513 @@ const app = createApp({
       this.closeDeleteModal();
     },
 
+    // -- Tax Reserve Helpers exposed to template --
+    getExpenseAddendumRevenue,
+    getExpenseTotalRevenue,
+    getExpenseAddendumTax,
+    getExpenseProvisionTotal,
+    getExpenseEffectiveTax,
+    getExpenseTotalNetProfit,
+    shortMonthLabel,
+    canUndoReconciliation(target) {
+      return canUndoReconciliation(target, this.expensesHistory);
+    },
+    canDeleteLedgerMovement(movement) {
+      return canDeleteLedgerMovement(movement, this.taxReserve);
+    },
+    formatBrInput(value) {
+      if (value === null || value === undefined || value === "") return "";
+      const num = Number(value);
+      if (!Number.isFinite(num)) return "";
+      return num.toFixed(2).replace(".", ",");
+    },
+    ledgerTypeMeta(type) {
+      const map = {
+        SALDO_INICIAL: { label: "Saldo Inicial", cls: "bg-brand-500/10 text-brand-700 dark:text-brand-300" },
+        CREDITO_PROVISAO: { label: "Provisão", cls: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
+        CREDITO_PROVISAO_ADENDO: { label: "Provisão Adendo", cls: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
+        APORTE_ADENDO: { label: "Aporte Adendo", cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" },
+        DEBITO_GUIA: { label: "Pagamento Guia", cls: "bg-rose-500/10 text-rose-700 dark:text-rose-400" },
+        AJUSTE_CONCILIACAO: { label: "Conciliação", cls: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" },
+        AJUSTE_MANUAL: { label: "Manual", cls: "bg-slate-500/10 text-slate-700 dark:text-slate-300" },
+      };
+      return map[type] || { label: type || "Outro", cls: "bg-slate-500/10 text-slate-700 dark:text-slate-300" };
+    },
+    reconciliationOutcomeMeta(outcome) {
+      const map = {
+        EXATO: {
+          title: "Valor exato",
+          tone: "emerald",
+          badge: "Sem diferença",
+        },
+        SOBRA_PROXIMO_FECHAMENTO: {
+          title: "Sobra será devolvida ao lucro",
+          tone: "emerald",
+          badge: "Sobra p/ próximo mês",
+        },
+        SOBRA_MANTIDA_NA_RESERVA: {
+          title: "Sobra permanece na reserva como colchão",
+          tone: "emerald",
+          badge: "Mantido na reserva",
+        },
+        DEFICIT_ABSORVIDO_PELA_RESERVA: {
+          title: "Déficit absorvido pelo colchão da reserva",
+          tone: "amber",
+          badge: "Absorvido pelo colchão",
+        },
+        DEFICIT_PARCIALMENTE_ABSORVIDO: {
+          title: "Déficit parcialmente absorvido pelo colchão",
+          tone: "amber",
+          badge: "Recomposição parcial",
+        },
+        DEFICIT_PROXIMO_FECHAMENTO: {
+          title: "Déficit será recomposto no próximo fechamento",
+          tone: "rose",
+          badge: "Recompor no próximo mês",
+        },
+      };
+      return map[outcome] || map.EXATO;
+    },
+
+    // -- Tax Reserve Setup & Settings --
+    openReserveSetupModal() {
+      const latest = this.sortedExpensesHistory[0] || null;
+      const defaultAliq = this.taxReserve.aliquotaProvisaoPadrao || 9.2;
+      const suggestedEstimated = latest
+        ? roundMoney(getExpenseTotalRevenue(latest) * (defaultAliq / 100))
+        : 0;
+      const existingTl = this.taxReserve.transitionLiability;
+      this.reserveSetupForm = {
+        saldoInicial: "",
+        aliquotaProvisaoPadrao: defaultAliq,
+        destinoSobraConciliacao: this.taxReserve.destinoSobraConciliacao || "DEVOLVER_AO_LUCRO",
+        hasTransitionLiability: existingTl ? Boolean(existingTl.enabled) : Boolean(latest),
+        transitionMonth: existingTl?.month || (latest ? latest.month : ""),
+        transitionEstimatedAmount: existingTl
+          ? this.formatBrInput(existingTl.estimatedAmount)
+          : suggestedEstimated > 0
+            ? this.formatBrInput(suggestedEstimated)
+            : "",
+        transitionAllocatedAmount: existingTl
+          ? this.formatBrInput(existingTl.allocatedAmount)
+          : "",
+        transitionAllocatedTouched: Boolean(existingTl),
+      };
+      this.showReserveSetupModal = true;
+      this.refreshIcons();
+    },
+    syncTransitionAllocatedFromSaldo() {
+      if (!this.reserveSetupForm.transitionAllocatedTouched) {
+        this.reserveSetupForm.transitionAllocatedAmount = this.reserveSetupForm.saldoInicial;
+      }
+    },
+    saveReserveSetup() {
+      const aliq = Math.max(0, Number(this.reserveSetupForm.aliquotaProvisaoPadrao) || 0);
+      const policy =
+        this.reserveSetupForm.destinoSobraConciliacao === "MANTER_NA_RESERVA"
+          ? "MANTER_NA_RESERVA"
+          : "DEVOLVER_AO_LUCRO";
+      const saldoInicial = Math.max(0, this.parseBrCurrency(this.reserveSetupForm.saldoInicial));
+
+      this.taxReserve.enabled = true;
+      this.taxReserve.aliquotaProvisaoPadrao = roundMoney(aliq);
+      this.taxReserve.destinoSobraConciliacao = policy;
+
+      if (!Array.isArray(this.taxReserve.movements)) {
+        this.taxReserve.movements = [];
+      }
+      const hasInitial = this.taxReserve.movements.some((m) => m.type === "SALDO_INICIAL");
+      if (saldoInicial > 0 && !hasInitial) {
+        this.taxReserve.movements.push({
+          id: this.generateId(),
+          date: todayLocalISO(),
+          type: "SALDO_INICIAL",
+          amount: roundMoney(saldoInicial),
+          description: "Saldo inicial reservado na ativação da Conta de Provisão",
+          fechamentoId: null,
+          adendoId: null,
+          referenceMonth: this.reserveSetupForm.transitionMonth || "",
+          timestamp: Date.now(),
+        });
+      }
+
+      const existingTl = this.taxReserve.transitionLiability;
+      if (!existingTl || existingTl.status !== "CONCILIADO") {
+        if (this.reserveSetupForm.hasTransitionLiability && this.reserveSetupForm.transitionMonth.trim()) {
+          const estimatedAmount = Math.max(
+            0,
+            this.parseBrCurrency(this.reserveSetupForm.transitionEstimatedAmount),
+          );
+          const allocatedRaw = this.reserveSetupForm.transitionAllocatedAmount;
+          const allocatedAmount =
+            allocatedRaw !== "" && allocatedRaw !== null && allocatedRaw !== undefined
+              ? Math.max(0, this.parseBrCurrency(allocatedRaw))
+              : saldoInicial;
+          this.taxReserve.transitionLiability = {
+            enabled: true,
+            month: this.reserveSetupForm.transitionMonth.trim(),
+            estimatedAmount: roundMoney(estimatedAmount),
+            allocatedAmount: roundMoney(allocatedAmount),
+            status: "PENDENTE",
+            dasReal: null,
+            darfReal: null,
+            conciliadoEm: null,
+            diferencaConciliacao: null,
+            ajustePendenteValor: null,
+            absorbedByCushion: 0,
+            ajusteAplicadoNoFechamentoId: null,
+          };
+        } else if (!existingTl) {
+          this.taxReserve.transitionLiability = null;
+        }
+      }
+
+      this.showReserveSetupModal = false;
+      this.saveData();
+      this.refreshIcons();
+    },
+    toggleReserveEnabled() {
+      if (this.taxReserve.enabled) {
+        this.taxReserve.enabled = false;
+        this.saveData();
+        this.refreshIcons();
+        return;
+      }
+      if (!this.isReserveConfigured) {
+        this.openReserveSetupModal();
+        return;
+      }
+      this.taxReserve.enabled = true;
+      this.saveData();
+      this.refreshIcons();
+    },
+
+    // -- Reconciliation Actions --
+    openReconcileModal(type, expense = null) {
+      this.reconcileTargetType = type;
+      if (type === "transition") {
+        const tl = this.taxReserve.transitionLiability;
+        if (!tl || !tl.enabled) return;
+        this.reconcileTargetId = "__transition__";
+        this.reconcileForm = {
+          das: tl.dasReal !== null && tl.dasReal !== undefined ? this.formatBrInput(tl.dasReal) : "",
+          darf: tl.darfReal !== null && tl.darfReal !== undefined ? this.formatBrInput(tl.darfReal) : "",
+          date: tl.conciliadoEm || todayLocalISO(),
+        };
+      } else {
+        if (!expense || expense.regime !== "COMPETENCIA") return;
+        this.reconcileTargetId = expense.id;
+        this.reconcileForm = {
+          das: expense.status === "CONCILIADO" ? this.formatBrInput(expense.das) : "",
+          darf: expense.status === "CONCILIADO" ? this.formatBrInput(expense.darf) : "",
+          date: expense.conciliadoEm || todayLocalISO(),
+        };
+      }
+      this.showReconcileModal = true;
+      this.refreshIcons();
+    },
+    saveReconciliation() {
+      const dasReal = Math.max(0, this.parseBrCurrency(this.reconcileForm.das));
+      const darfReal = Math.max(0, this.parseBrCurrency(this.reconcileForm.darf));
+      const date = this.reconcileForm.date || todayLocalISO();
+      const policy = this.taxReserve.destinoSobraConciliacao;
+
+      if (this.reconcileTargetType === "transition") {
+        const tl = this.taxReserve.transitionLiability;
+        if (!tl) return;
+        if (tl.status === "CONCILIADO" && !canUndoReconciliation(tl, this.expensesHistory).allowed) {
+          return;
+        }
+        // Remove previous transition debit for idempotency
+        this.taxReserve.movements = (this.taxReserve.movements || []).filter(
+          (m) => !(m.fechamentoId === "__transition__" && m.type === "DEBITO_GUIA"),
+        );
+        const currentBalance = calculateReserveBalance(this.taxReserve.movements);
+        const openAfter =
+          tl.status === "PENDENTE"
+            ? roundMoney(Math.max(0, calculateOpenTaxLiability(this.expensesHistory, this.taxReserve) - Number(tl.estimatedAmount || 0)))
+            : calculateOpenTaxLiability(this.expensesHistory, this.taxReserve);
+        const provisionedAmount = roundMoney(tl.allocatedAmount ?? tl.estimatedAmount ?? 0);
+        const result = computeReconciliationResult({
+          provisionedAmount,
+          dasReal,
+          darfReal,
+          policy,
+          currentReserveBalance: currentBalance,
+          openLiabilityAfterThis: openAfter,
+        });
+        Object.assign(tl, {
+          status: "CONCILIADO",
+          dasReal: result.dasReal,
+          darfReal: result.darfReal,
+          conciliadoEm: date,
+          diferencaConciliacao: result.diferencaConciliacao,
+          ajustePendenteValor: result.ajustePendenteValor,
+          absorbedByCushion: result.absorbedByCushion,
+          ajusteAplicadoNoFechamentoId: result.ajusteAplicadoNoFechamentoId,
+        });
+        if (result.impostoRealTotal > 0) {
+          this.taxReserve.movements.push({
+            id: this.generateId(),
+            date,
+            type: "DEBITO_GUIA",
+            amount: roundMoney(-result.impostoRealTotal),
+            description: `Guias de transição ${tl.month} (DAS ${this.formatCurrency(result.dasReal)} + DARF ${this.formatCurrency(result.darfReal)})`,
+            fechamentoId: "__transition__",
+            adendoId: null,
+            referenceMonth: tl.month,
+            timestamp: Date.now(),
+          });
+        }
+      } else {
+        const exp = this.reconcileTargetExpense;
+        if (!exp) return;
+        if (exp.status === "CONCILIADO" && !canUndoReconciliation(exp, this.expensesHistory).allowed) {
+          return;
+        }
+        // Remove previous guide debit for idempotency
+        this.taxReserve.movements = (this.taxReserve.movements || []).filter(
+          (m) => !(m.fechamentoId === exp.id && m.type === "DEBITO_GUIA"),
+        );
+        const currentBalance = calculateReserveBalance(this.taxReserve.movements);
+        const provisionedAmount = getExpenseProvisionTotal(exp);
+        const totalRevenue = getExpenseTotalRevenue(exp);
+        const openAfter =
+          exp.status === "PROVISIONADO"
+            ? roundMoney(Math.max(0, calculateOpenTaxLiability(this.expensesHistory, this.taxReserve) - provisionedAmount))
+            : calculateOpenTaxLiability(this.expensesHistory, this.taxReserve);
+        const result = computeReconciliationResult({
+          provisionedAmount,
+          dasReal,
+          darfReal,
+          policy,
+          currentReserveBalance: currentBalance,
+          openLiabilityAfterThis: openAfter,
+        });
+        exp.das = result.dasReal;
+        exp.darf = result.darfReal;
+        exp.status = "CONCILIADO";
+        exp.conciliadoEm = date;
+        exp.diferencaConciliacao = result.diferencaConciliacao;
+        exp.ajustePendenteValor = result.ajustePendenteValor;
+        exp.absorbedByCushion = result.absorbedByCushion;
+        exp.ajusteAplicadoNoFechamentoId = result.ajusteAplicadoNoFechamentoId;
+        exp.aliquotaEfetiva =
+          totalRevenue > 0 ? roundMoney((result.impostoRealTotal / totalRevenue) * 100) : 0;
+        if (result.impostoRealTotal > 0) {
+          this.taxReserve.movements.push({
+            id: this.generateId(),
+            date,
+            type: "DEBITO_GUIA",
+            amount: roundMoney(-result.impostoRealTotal),
+            description: `Guias ${exp.month} (DAS ${this.formatCurrency(result.dasReal)} + DARF ${this.formatCurrency(result.darfReal)})`,
+            fechamentoId: exp.id,
+            adendoId: null,
+            referenceMonth: exp.month,
+            timestamp: Date.now(),
+          });
+        }
+      }
+
+      this.showReconcileModal = false;
+      this.saveData();
+      this.refreshIcons();
+    },
+    undoReconciliation(type = null, expense = null) {
+      const targetType = type || this.reconcileTargetType;
+      if (targetType === "transition") {
+        const tl = this.taxReserve.transitionLiability;
+        if (!tl || !canUndoReconciliation(tl, this.expensesHistory).allowed) return;
+        tl.status = "PENDENTE";
+        tl.dasReal = null;
+        tl.darfReal = null;
+        tl.conciliadoEm = null;
+        tl.diferencaConciliacao = null;
+        tl.ajustePendenteValor = null;
+        tl.absorbedByCushion = 0;
+        tl.ajusteAplicadoNoFechamentoId = null;
+        this.taxReserve.movements = (this.taxReserve.movements || []).filter(
+          (m) => !(m.fechamentoId === "__transition__" && m.type === "DEBITO_GUIA"),
+        );
+      } else {
+        const exp = expense || this.reconcileTargetExpense;
+        if (!exp || !canUndoReconciliation(exp, this.expensesHistory).allowed) return;
+        const provTotal = getExpenseProvisionTotal(exp);
+        const totalRevenue = getExpenseTotalRevenue(exp);
+        exp.das = 0;
+        exp.darf = 0;
+        exp.status = "PROVISIONADO";
+        exp.conciliadoEm = null;
+        exp.diferencaConciliacao = null;
+        exp.ajustePendenteValor = null;
+        exp.absorbedByCushion = 0;
+        exp.ajusteAplicadoNoFechamentoId = null;
+        exp.aliquotaEfetiva =
+          totalRevenue > 0
+            ? roundMoney((provTotal / totalRevenue) * 100)
+            : Number(exp.aliquotaProvisao || 0);
+        this.taxReserve.movements = (this.taxReserve.movements || []).filter(
+          (m) => !(m.fechamentoId === exp.id && m.type === "DEBITO_GUIA"),
+        );
+      }
+      this.showReconcileModal = false;
+      this.saveData();
+      this.refreshIcons();
+    },
+
+    // -- Addendum (Post-closing Invoices) Actions --
+    openAddendumModal(expense) {
+      if (!expense) return;
+      this.addendumExpenseId = expense.id;
+      const isComp = expense.regime === "COMPETENCIA";
+      this.addendumForm = {
+        date: todayLocalISO(),
+        description: "",
+        faturamentoExtra: "",
+        aliquotaAplicada: isComp
+          ? expense.aliquotaProvisao ?? this.taxReserve.aliquotaProvisaoPadrao
+          : 0,
+        destinoSaldoLiquido: isComp ? "PROXIMO_FECHAMENTO" : "APENAS_RBT12",
+      };
+      this.showAddendumModal = true;
+      this.refreshIcons();
+    },
+    saveClosingAddendum() {
+      const exp = this.addendumTargetExpense;
+      if (!exp) return;
+      const preview = this.addendumPreview;
+      if (preview.faturamentoExtra <= 0) return;
+      const adendoId = this.generateId();
+      const date = this.addendumForm.date || todayLocalISO();
+      const description =
+        this.addendumForm.description.trim() || "Nota emitida após fechamento";
+      const destinoSaldoLiquido = this.addendumForm.destinoSaldoLiquido;
+
+      if (!Array.isArray(exp.adendos)) exp.adendos = [];
+      exp.adendos.push({
+        id: adendoId,
+        date,
+        description,
+        faturamentoExtra: preview.faturamentoExtra,
+        aliquotaAplicada: preview.aliquotaAplicada,
+        impostoProvisionadoExtra: preview.impostoProvisionadoExtra,
+        saldoLiquido: preview.saldoLiquido,
+        destinoSaldoLiquido,
+        aplicadoNoFechamentoId: null,
+        timestamp: Date.now(),
+      });
+
+      if (preview.impostoProvisionadoExtra > 0) {
+        this.taxReserve.movements.push({
+          id: this.generateId(),
+          date,
+          type: "CREDITO_PROVISAO_ADENDO",
+          amount: preview.impostoProvisionadoExtra,
+          description: `Provisão adendo ${exp.month}: ${description} (${preview.aliquotaAplicada.toFixed(2).replace(".", ",")}%)`,
+          fechamentoId: exp.id,
+          adendoId,
+          referenceMonth: exp.month,
+          timestamp: Date.now(),
+        });
+      }
+      if (destinoSaldoLiquido === "MANTER_NA_RESERVA" && preview.saldoLiquido > 0) {
+        this.taxReserve.movements.push({
+          id: this.generateId(),
+          date,
+          type: "APORTE_ADENDO",
+          amount: preview.saldoLiquido,
+          description: `Saldo líquido adendo mantido na reserva (${exp.month}): ${description}`,
+          fechamentoId: exp.id,
+          adendoId,
+          referenceMonth: exp.month,
+          timestamp: Date.now(),
+        });
+      }
+      if (exp.regime === "COMPETENCIA" && exp.status === "CONCILIADO") {
+        const totalRevenue = getExpenseTotalRevenue(exp);
+        const realTax = roundMoney((Number(exp.das) || 0) + (Number(exp.darf) || 0));
+        exp.aliquotaEfetiva =
+          totalRevenue > 0 ? roundMoney((realTax / totalRevenue) * 100) : 0;
+      }
+
+      this.addendumForm.description = "";
+      this.addendumForm.faturamentoExtra = "";
+      this.saveData();
+      this.refreshIcons();
+    },
+    deleteClosingAddendum(expense, addendum) {
+      if (!expense || !addendum || addendum.aplicadoNoFechamentoId) return;
+      expense.adendos = (expense.adendos || []).filter((a) => a.id !== addendum.id);
+      this.taxReserve.movements = (this.taxReserve.movements || []).filter(
+        (m) => m.adendoId !== addendum.id,
+      );
+      if (expense.regime === "COMPETENCIA" && expense.status === "CONCILIADO") {
+        const totalRevenue = getExpenseTotalRevenue(expense);
+        const realTax = roundMoney((Number(expense.das) || 0) + (Number(expense.darf) || 0));
+        expense.aliquotaEfetiva =
+          totalRevenue > 0 ? roundMoney((realTax / totalRevenue) * 100) : 0;
+      }
+      this.saveData();
+      this.refreshIcons();
+    },
+
+    // -- Reserve Ledger Manual Movements --
+    openReserveLedgerModal() {
+      this.showReserveManualForm = false;
+      this.reserveManualForm = {
+        direction: "credit",
+        amount: "",
+        date: todayLocalISO(),
+        description: "",
+      };
+      this.showReserveLedgerModal = true;
+      this.refreshIcons();
+    },
+    toggleReserveManualForm() {
+      this.showReserveManualForm = !this.showReserveManualForm;
+      if (this.showReserveManualForm && !this.reserveManualForm.date) {
+        this.reserveManualForm.date = todayLocalISO();
+      }
+      this.refreshIcons();
+    },
+    saveReserveManualMovement() {
+      const amount = Math.abs(this.parseBrCurrency(this.reserveManualForm.amount));
+      const description = this.reserveManualForm.description.trim();
+      if (amount <= 0 || !description) return;
+      const signed =
+        this.reserveManualForm.direction === "debit"
+          ? roundMoney(-amount)
+          : roundMoney(amount);
+      this.taxReserve.movements.push({
+        id: this.generateId(),
+        date: this.reserveManualForm.date || todayLocalISO(),
+        type: "AJUSTE_MANUAL",
+        amount: signed,
+        description,
+        fechamentoId: null,
+        adendoId: null,
+        referenceMonth: "",
+        timestamp: Date.now(),
+      });
+      this.reserveManualForm = {
+        direction: "credit",
+        amount: "",
+        date: todayLocalISO(),
+        description: "",
+      };
+      this.showReserveManualForm = false;
+      this.saveData();
+      this.refreshIcons();
+    },
+    deleteReserveManualMovement(movement) {
+      if (!canDeleteLedgerMovement(movement, this.taxReserve)) return;
+      this.taxReserve.movements = (this.taxReserve.movements || []).filter(
+        (m) => m.id !== movement.id,
+      );
+      this.saveData();
+      this.refreshIcons();
+    },
+
     // -- Expense Actions --
     openNewExpenseModal() {
       this.showMonthPicker = false;
@@ -1131,11 +1945,15 @@ const app = createApp({
       this.newExpense = {
         month: "",
         rawMonth: "",
+        regime: this.taxReserve.enabled ? "COMPETENCIA" : "CAIXA",
         faturamento: null,
         das: null,
         darf: null,
+        aliquotaProvisao: this.taxReserve.aliquotaProvisaoPadrao || 9.2,
+        darfEstimado: null,
         proLaboreBruto: null,
         custos: null,
+        aplicarAjustesPendentes: true,
       };
       this.showNewExpenseModal = true;
     },
@@ -1151,11 +1969,21 @@ const app = createApp({
       this.newExpense = {
         month: expense.month,
         rawMonth: rawMonthStr,
-        faturamento: expense.faturamento ? expense.faturamento.toFixed(2).replace('.', ',') : null,
-        das: expense.das ? expense.das.toFixed(2).replace('.', ',') : null,
-        darf: expense.darf ? expense.darf.toFixed(2).replace('.', ',') : null,
-        proLaboreBruto: expense.proLaboreBruto ? expense.proLaboreBruto.toFixed(2).replace('.', ',') : null,
-        custos: expense.custos ? expense.custos.toFixed(2).replace('.', ',') : null,
+        regime: expense.regime || "CAIXA",
+        faturamento: expense.faturamento ? this.formatBrInput(expense.faturamento) : null,
+        das: expense.das ? this.formatBrInput(expense.das) : null,
+        darf: expense.darf ? this.formatBrInput(expense.darf) : null,
+        aliquotaProvisao:
+          expense.aliquotaProvisao !== undefined && expense.aliquotaProvisao !== null
+            ? expense.aliquotaProvisao
+            : this.taxReserve.aliquotaProvisaoPadrao || 9.2,
+        darfEstimado:
+          expense.darfEstimado !== undefined && expense.darfEstimado !== null
+            ? this.formatBrInput(expense.darfEstimado)
+            : null,
+        proLaboreBruto: expense.proLaboreBruto ? this.formatBrInput(expense.proLaboreBruto) : null,
+        custos: expense.custos ? this.formatBrInput(expense.custos) : null,
+        aplicarAjustesPendentes: false,
       };
       this.showNewExpenseModal = true;
     },
@@ -1176,14 +2004,182 @@ const app = createApp({
 
       this.newExpense.month = formattedMonth;
 
+      if (this.newExpense.regime === "COMPETENCIA") {
+        const preview = this.newExpenseCompetenciaPreview;
+        const aliqStr = preview.aliquotaProvisao.toFixed(2).replace(".", ",");
+
+        if (this.editingExpenseId) {
+          const expenseIndex = this.expensesHistory.findIndex(e => e.id === this.editingExpenseId);
+          if (expenseIndex !== -1) {
+            const existing = this.expensesHistory[expenseIndex];
+            if (existing.status === "CONCILIADO") {
+              // Conciliated closing: do not alter revenue, provision or ledger amounts
+              this.expensesHistory[expenseIndex] = {
+                ...existing,
+                month: formattedMonth,
+                custos: preview.custos,
+                proLaboreBruto: preview.proLaboreBruto,
+                darfEstimado: preview.darfEstimado,
+                proLaboreLiquido: preview.proLaboreLiquido,
+                lucro: preview.antecipacaoLucros,
+              };
+            } else {
+              this.expensesHistory[expenseIndex] = {
+                ...existing,
+                month: formattedMonth,
+                faturamento: preview.faturamento,
+                aliquotaProvisao: preview.aliquotaProvisao,
+                impostoProvisionado: preview.impostoProvisionado,
+                darfEstimado: preview.darfEstimado,
+                proLaboreBruto: preview.proLaboreBruto,
+                custos: preview.custos,
+                proLaboreLiquido: preview.proLaboreLiquido,
+                lucro: preview.antecipacaoLucros,
+                aliquotaEfetiva: preview.aliquotaEfetiva,
+              };
+              const movIdx = (this.taxReserve.movements || []).findIndex(
+                (m) => m.fechamentoId === existing.id && m.type === "CREDITO_PROVISAO",
+              );
+              if (preview.impostoProvisionado > 0) {
+                if (movIdx !== -1) {
+                  this.taxReserve.movements[movIdx] = {
+                    ...this.taxReserve.movements[movIdx],
+                    amount: preview.impostoProvisionado,
+                    referenceMonth: formattedMonth,
+                    description: `Provisão ${formattedMonth} (${aliqStr}%)`,
+                  };
+                } else {
+                  this.taxReserve.movements.push({
+                    id: this.generateId(),
+                    date: todayLocalISO(),
+                    type: "CREDITO_PROVISAO",
+                    amount: preview.impostoProvisionado,
+                    description: `Provisão ${formattedMonth} (${aliqStr}%)`,
+                    fechamentoId: existing.id,
+                    adendoId: null,
+                    referenceMonth: formattedMonth,
+                    timestamp: Date.now(),
+                  });
+                }
+              } else if (movIdx !== -1) {
+                this.taxReserve.movements.splice(movIdx, 1);
+              }
+              (this.taxReserve.movements || []).forEach((m) => {
+                if (m.fechamentoId === existing.id && m.type === "AJUSTE_CONCILIACAO") {
+                  m.referenceMonth = formattedMonth;
+                }
+              });
+            }
+          }
+        } else {
+          const novoFechamentoId = this.generateId();
+          const pending = this.newExpense.aplicarAjustesPendentes
+            ? this.pendingReserveAdjustments
+            : { conciliationItems: [], totalConciliationAdjustment: 0, addendumItems: [], totalAddendumCredit: 0 };
+
+          this.expensesHistory.push({
+            id: novoFechamentoId,
+            month: formattedMonth,
+            regime: "COMPETENCIA",
+            status: "PROVISIONADO",
+            faturamento: preview.faturamento,
+            das: 0,
+            darf: 0,
+            aliquotaProvisao: preview.aliquotaProvisao,
+            impostoProvisionado: preview.impostoProvisionado,
+            darfEstimado: preview.darfEstimado,
+            proLaboreBruto: preview.proLaboreBruto,
+            custos: preview.custos,
+            proLaboreLiquido: preview.proLaboreLiquido,
+            lucro: preview.antecipacaoLucros,
+            aliquotaEfetiva: preview.aliquotaEfetiva,
+            conciliadoEm: null,
+            diferencaConciliacao: null,
+            ajustePendenteValor: null,
+            absorbedByCushion: 0,
+            ajusteAplicadoNoFechamentoId: null,
+            ajusteCompetenciaAplicado: pending.totalConciliationAdjustment,
+            creditoAdendosAplicado: pending.totalAddendumCredit,
+            adendos: [],
+            timestamp: Date.now(),
+          });
+
+          // Mark absorbed conciliation adjustments and addendums
+          pending.conciliationItems.forEach((item) => {
+            if (item.sourceType === "transition" && this.taxReserve.transitionLiability) {
+              this.taxReserve.transitionLiability.ajusteAplicadoNoFechamentoId = novoFechamentoId;
+            } else {
+              const target = this.expensesHistory.find((e) => e.id === item.sourceId);
+              if (target) target.ajusteAplicadoNoFechamentoId = novoFechamentoId;
+            }
+          });
+          pending.addendumItems.forEach((item) => {
+            const target = this.expensesHistory.find((e) => e.id === item.expenseId);
+            const ad = target && Array.isArray(target.adendos)
+              ? target.adendos.find((a) => a.id === item.addendumId)
+              : null;
+            if (ad) ad.aplicadoNoFechamentoId = novoFechamentoId;
+          });
+
+          // Record ledger movements
+          const movDate = todayLocalISO();
+          if (preview.impostoProvisionado > 0) {
+            this.taxReserve.movements.push({
+              id: this.generateId(),
+              date: movDate,
+              type: "CREDITO_PROVISAO",
+              amount: preview.impostoProvisionado,
+              description: `Provisão ${formattedMonth} (${aliqStr}%)`,
+              fechamentoId: novoFechamentoId,
+              adendoId: null,
+              referenceMonth: formattedMonth,
+              timestamp: Date.now(),
+            });
+          }
+          if (Math.abs(pending.totalConciliationAdjustment) >= 0.01) {
+            const isSurplus = pending.totalConciliationAdjustment > 0;
+            this.taxReserve.movements.push({
+              id: this.generateId(),
+              date: movDate,
+              type: "AJUSTE_CONCILIACAO",
+              amount: roundMoney(-pending.totalConciliationAdjustment),
+              description: isSurplus
+                ? `Devolução de sobra de conciliação ao lucro (${formattedMonth}): ${this.formatCurrency(pending.totalConciliationAdjustment)}`
+                : `Recomposição de déficit de conciliação (${formattedMonth}): ${this.formatCurrency(Math.abs(pending.totalConciliationAdjustment))}`,
+              fechamentoId: novoFechamentoId,
+              adendoId: null,
+              referenceMonth: formattedMonth,
+              timestamp: Date.now() + 1,
+            });
+          }
+
+          // Link all eligible paid invoices to this new fechamento
+          this.clients.forEach(c => {
+            (c.services || []).forEach(s => {
+              (s.invoices || []).forEach(inv => {
+                if (inv.payment && !inv.fechamentoId && !inv.ignoredInClosing) {
+                  inv.fechamentoId = novoFechamentoId;
+                }
+              });
+            });
+          });
+        }
+
+        this.showNewExpenseModal = false;
+        this.saveData();
+        this.refreshIcons();
+        return;
+      }
+
+      // Legacy CAIXA mode (unchanged formulas)
       const faturamento = this.parseBrCurrency(this.newExpense.faturamento);
       const das = this.parseBrCurrency(this.newExpense.das);
       const darf = this.parseBrCurrency(this.newExpense.darf);
       const proLaboreBruto = this.parseBrCurrency(this.newExpense.proLaboreBruto);
       const custos = this.parseBrCurrency(this.newExpense.custos);
 
-      const proLaboreLiquido = proLaboreBruto - darf;
-      const lucro = faturamento - das - darf - custos - proLaboreLiquido;
+      const proLaboreLiquido = roundMoney(proLaboreBruto - darf);
+      const lucro = roundMoney(faturamento - das - darf - custos - proLaboreLiquido);
       const aliquotaEfetiva =
         faturamento > 0 ? ((das + darf) / faturamento) * 100 : 0;
 
@@ -1208,6 +2204,8 @@ const app = createApp({
         this.expensesHistory.push({
           id: novoFechamentoId,
           month: this.newExpense.month,
+          regime: "CAIXA",
+          status: "HISTORICO",
           faturamento,
           das,
           darf,
@@ -1216,6 +2214,7 @@ const app = createApp({
           proLaboreLiquido,
           lucro,
           aliquotaEfetiva,
+          adendos: [],
           timestamp: Date.now(),
         });
         // Link all eligible paid invoices to this new fechamento
@@ -1355,23 +2354,6 @@ const app = createApp({
       this.editBufferData = { id: item.id, value: item.value };
       this.showEditBufferModal = true;
     },
-    saveEditBuffer() {
-      if (!this.editItemServiceId || !this.selectedClient) return;
-      const service = this.selectedClient.services.find(
-        (s) => s.id === this.editItemServiceId,
-      );
-      if (service) {
-        const item = service.items.find(
-          (i) => i.id === this.editBufferData.id,
-        );
-        if (item) {
-          item.value = Number(this.editBufferData.value || 0);
-        }
-      }
-      this.showEditBufferModal = false;
-      this.refreshIcons();
-    },
-
     saveEditBuffer() {
       if (!this.editItemServiceId || !this.selectedClient) return;
       const service = this.selectedClient.services.find(
@@ -2453,6 +3435,7 @@ const app = createApp({
           issuer: this.issuer,
           clients: this.clients,
           expensesHistory: this.expensesHistory,
+          taxReserve: this.taxReserve,
         };
         try {
           await setDoc(doc(db, "users", this.userUid), data);
@@ -2569,7 +3552,17 @@ const app = createApp({
             this.computeAllInvoices();
           }
           if (parsed.expensesHistory) {
-            this.expensesHistory = parsed.expensesHistory;
+            this.expensesHistory = parsed.expensesHistory.map((e) => {
+              if (!e.regime || !e.status || !Array.isArray(e.adendos)) {
+                migrationNeedsSave = true;
+              }
+              return normalizeExpenseClosing(e);
+            });
+          }
+          if (parsed.taxReserve) {
+            this.taxReserve = normalizeTaxReserve(parsed.taxReserve);
+          } else {
+            this.taxReserve = defaultTaxReserve();
           }
         }
         // Let watchers triggered by hydration run while writes are still blocked,
@@ -2599,10 +3592,10 @@ const app = createApp({
         const dataSlice = this.sortedExpensesHistory.slice(0, this.expenseChartPeriod).reverse();
 
         const labels = dataSlice.map(e => e.month.substring(0, 3) + e.month.substring(e.month.indexOf(' ')));
-        const faturamentoData = dataSlice.map(e => e.faturamento);
-        const impostosData = dataSlice.map(e => e.das + e.darf);
+        const faturamentoData = dataSlice.map(e => getExpenseTotalRevenue(e));
+        const impostosData = dataSlice.map(e => getExpenseEffectiveTax(e));
         const custosData = dataSlice.map(e => e.custos);
-        const lucroData = dataSlice.map(e => e.proLaboreLiquido + e.lucro);
+        const lucroData = dataSlice.map(e => getExpenseTotalNetProfit(e));
 
         Chart.defaults.color = this.isDark ? '#9A99B3' : '#6A6B8C';
       Chart.defaults.font.family = "'Inter', sans-serif";
@@ -2754,6 +3747,8 @@ const app = createApp({
         this.userUid = null;
         this.userEmail = "";
         this.clients = [];
+        this.expensesHistory = [];
+        this.taxReserve = defaultTaxReserve();
         this.isMobileMenuOpen = false;
         this.openServiceMenuId = null;
         this.showUserMenu = false;
@@ -2819,7 +3814,33 @@ const app = createApp({
       deep: true,
       handler() {
         this.saveData();
+        if (this.currentView === "dashboard" && !this.selectedClientId) {
+          this.$nextTick(() => {
+            this.renderExpenseChart();
+          });
+        }
       },
+    },
+    taxReserve: {
+      deep: true,
+      handler() {
+        this.saveData();
+      },
+    },
+    showReserveSetupModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showReconcileModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showReserveLedgerModal(val) {
+      if (val) this.refreshIcons();
+    },
+    showReserveManualForm() {
+      this.refreshIcons();
+    },
+    showAddendumModal(val) {
+      if (val) this.refreshIcons();
     },
     showNewClientModal(val) {
       if (val) this.refreshIcons();
@@ -2866,16 +3887,30 @@ const app = createApp({
     showUserMenu(val) {
       if (val) this.refreshIcons();
     },
-    currentView() {
+    currentView(newVal) {
       this.isMobileMenuOpen = false;
       this.closeServiceMenu();
       this.showUserMenu = false;
+      if (newVal === "dashboard" && !this.selectedClientId) {
+        this.$nextTick(() => {
+          this.$nextTick(() => {
+            this.renderExpenseChart();
+          });
+        });
+      }
     },
-    selectedClientId() {
+    selectedClientId(newVal) {
       this.isMobileMenuOpen = false;
       this.closeServiceMenu();
       this.showUserMenu = false;
       this.refreshIcons();
+      if (newVal === null && this.currentView === "dashboard") {
+        this.$nextTick(() => {
+          this.$nextTick(() => {
+            this.renderExpenseChart();
+          });
+        });
+      }
     },
     openServiceMenuId(val) {
       if (val) this.refreshIcons();
