@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T18:05:00-03:00",
+  "title": "Design System: BBEX — Módulo Financeiro",
+  "extensions": {
+    "colorMeta": {
+      "sovereign-navy": {
+        "role": "primary",
+        "displayName": "Sovereign Navy",
+        "canonical": "#0A1653",
+        "tonalRamp": ["#03072F", "#0A1653", "#152666", "#253A86", "#3C57A9", "#7D96D7", "#C6D4F6", "#EEF4FF"]
+      },
+      "ledger-blue": {
+        "role": "primary",
+        "displayName": "Ledger Blue",
+        "canonical": "#3C57A9",
+        "tonalRamp": ["#03072F", "#0A1653", "#152666", "#253A86", "#3C57A9", "#7D96D7", "#C6D4F6", "#EEF4FF"]
+      },
+      "ledger-blue-hover": {
+        "role": "primary",
+        "displayName": "Ledger Blue Hover",
+        "canonical": "#4F69BB",
+        "tonalRamp": ["#03072F", "#0A1653", "#152666", "#253A86", "#3C57A9", "#7D96D7", "#C6D4F6", "#EEF4FF"]
+      },
+      "cobalt-mist": {
+        "role": "primary",
+        "displayName": "Cobalt Mist",
+        "canonical": "#7D96D7",
+        "tonalRamp": ["#03072F", "#0A1653", "#152666", "#253A86", "#3C57A9", "#7D96D7", "#C6D4F6", "#EEF4FF"]
+      },
+      "brand-tint": {
+        "role": "primary",
+        "displayName": "Brand Tint",
+        "canonical": "#EEF4FF",
+        "tonalRamp": ["#03072F", "#0A1653", "#152666", "#253A86", "#3C57A9", "#7D96D7", "#C6D4F6", "#EEF4FF"]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#FFFCFC",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "ledger-canvas": {
+        "role": "neutral",
+        "displayName": "Ledger Canvas",
+        "canonical": "#F4F1F4",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "tinted-well": {
+        "role": "neutral",
+        "displayName": "Tinted Well",
+        "canonical": "#E6E3EC",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "hairline-rule": {
+        "role": "neutral",
+        "displayName": "Hairline Rule",
+        "canonical": "#D2CFDD",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "muted-slate": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#9A99B3",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#6A6B8C",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "secondary-ink": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#353A63",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "elevated-dark": {
+        "role": "neutral",
+        "displayName": "Elevated Dark",
+        "canonical": "#1C2148",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "midnight-ink": {
+        "role": "neutral",
+        "displayName": "Midnight Ink",
+        "canonical": "#0C1236",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "abyss-canvas": {
+        "role": "neutral",
+        "displayName": "Abyss Canvas",
+        "canonical": "#050A26",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "pure-white": {
+        "role": "neutral",
+        "displayName": "Pure White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#050A26", "#0C1236", "#1C2148", "#353A63", "#6A6B8C", "#9A99B3", "#D2CFDD", "#FFFCFC"]
+      },
+      "profit-emerald": {
+        "role": "semantic",
+        "displayName": "Profit Emerald",
+        "canonical": "#047857",
+        "tonalRamp": ["#022C22", "#064E3B", "#065F46", "#047857", "#10B981", "#34D399", "#A7F3D0", "#ECFDF5"]
+      },
+      "profit-emerald-dark": {
+        "role": "semantic",
+        "displayName": "Profit Emerald (Dark)",
+        "canonical": "#34D399",
+        "tonalRamp": ["#022C22", "#064E3B", "#065F46", "#047857", "#10B981", "#34D399", "#A7F3D0", "#ECFDF5"]
+      },
+      "tax-amber": {
+        "role": "semantic",
+        "displayName": "Tax Amber",
+        "canonical": "#B45309",
+        "tonalRamp": ["#451A03", "#78350F", "#92400E", "#B45309", "#F59E0B", "#FBBF24", "#FDE68A", "#FFFBEB"]
+      },
+      "tax-amber-dark": {
+        "role": "semantic",
+        "displayName": "Tax Amber (Dark)",
+        "canonical": "#FBBF24",
+        "tonalRamp": ["#451A03", "#78350F", "#92400E", "#B45309", "#F59E0B", "#FBBF24", "#FDE68A", "#FFFBEB"]
+      },
+      "expense-crimson": {
+        "role": "semantic",
+        "displayName": "Expense Crimson",
+        "canonical": "#BE123C",
+        "tonalRamp": ["#4C0519", "#881337", "#9F1239", "#BE123C", "#DC2626", "#FB7185", "#FECDD3", "#FFF1F2"]
+      },
+      "danger-red": {
+        "role": "semantic",
+        "displayName": "Danger Red",
+        "canonical": "#DC2626",
+        "tonalRamp": ["#4C0519", "#881337", "#9F1239", "#BE123C", "#DC2626", "#FB7185", "#FECDD3", "#FFF1F2"]
+      },
+      "danger-red-hover": {
+        "role": "semantic",
+        "displayName": "Danger Red Hover",
+        "canonical": "#EF4444",
+        "tonalRamp": ["#4C0519", "#881337", "#9F1239", "#BE123C", "#DC2626", "#FB7185", "#FECDD3", "#FFF1F2"]
+      },
+      "expense-rose-dark": {
+        "role": "semantic",
+        "displayName": "Expense Rose (Dark)",
+        "canonical": "#FB7185",
+        "tonalRamp": ["#4C0519", "#881337", "#9F1239", "#BE123C", "#DC2626", "#FB7185", "#FECDD3", "#FFF1F2"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Top-level view titles such as \"Visão Geral\" on the overview dashboard."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Client workspace headers and section anchors inside view headers."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Modal titles, card section headers, service card titles, and primary KPI monetary figures."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary operational text, sidebar navigation items, form inputs, buttons, and table rows."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Sidebar section headings, module pill (9.5px), KPI micro-labels, table column headers, and status chips."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Pix \"copia e cola\" payload blocks, CNPJ/CPF numbers, and aligned financial columns (tabular-nums)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "subtle-resting",
+        "value": "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
+        "purpose": "Grounded KPI metric cards, data containers, and select controls so white cards separate gently from the Ledger Canvas."
+      },
+      {
+        "name": "action-lift",
+        "value": "0 10px 15px -3px rgba(79, 105, 187, 0.2), 0 4px 6px -4px rgba(79, 105, 187, 0.2)",
+        "purpose": "Primary header/empty-state CTAs (\"Adicionar Serviço\", \"Cadastrar Cliente\") for tactile presence without heavy chrome."
+      },
+      {
+        "name": "card-drawer",
+        "value": "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+        "purpose": "Collapsible service pricing cards, the login card, and the off-canvas mobile sidebar drawer."
+      },
+      {
+        "name": "floating-overlay",
+        "value": "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+        "purpose": "Modal panels, user account menu, and service kebab dropdowns, backed on modals by a 50% Midnight Ink scrim with subtle backdrop blur (4px)."
+      },
+      {
+        "name": "document-preview",
+        "value": "0 18px 40px -20px rgba(10, 22, 83, 0.45)",
+        "purpose": "Sovereign-navy-tinted elevation framing the scaled A4 invoice sheet inside the emission modal; removed completely in print/PDF output."
+      }
+    ],
+    "motion": [
+      {
+        "name": "fade",
+        "value": "opacity 200ms ease",
+        "purpose": "Modal and mobile drawer backdrop fade transitions defined in css/styles.css."
+      },
+      {
+        "name": "drawer-slide",
+        "value": "transform 300ms ease-in-out",
+        "purpose": "Mobile sidebar off-canvas drawer slide-in and dismissal below 1024px."
+      },
+      {
+        "name": "interactive",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Button fills, navigation item highlights, input focus rings, and theme toggle transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "mobile-floor", "value": "360px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action trigger using Ledger Blue fill and Pure White label.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg><span>Adicionar Serviço</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; background: #3C57A9; color: #FFFFFF; border: none; border-radius: 8px; padding: 8px 16px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; line-height: 1.45; cursor: pointer; box-shadow: 0 10px 15px -3px rgba(79, 105, 187, 0.2), 0 4px 6px -4px rgba(79, 105, 187, 0.2); transition: background 150ms cubic-bezier(0.4, 0, 0.2, 1), transform 120ms ease; } .ds-btn-primary:hover { background: #4F69BB; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px #FFFCFC, 0 0 0 4px #4F69BB; } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet dismissal action for modal footers and secondary controls.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Cancelar</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; background: transparent; color: #353A63; border: 1px solid transparent; border-radius: 8px; padding: 8px 16px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; line-height: 1.45; cursor: pointer; transition: background 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-secondary:hover { background: #E6E3EC; color: #0C1236; } .ds-btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 2px #4F69BB; } .ds-btn-secondary:active { background: #D2CFDD; }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Guarded irreversible action such as permanent deletion or logout confirmation.",
+      "html": "<button type=\"button\" class=\"ds-btn-danger\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg><span>Excluir Definitivamente</span></button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; gap: 8px; background: #DC2626; color: #FFFFFF; border: none; border-radius: 8px; padding: 8px 20px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; line-height: 1.45; cursor: pointer; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: background 150ms cubic-bezier(0.4, 0, 0.2, 1), transform 120ms ease; } .ds-btn-danger:hover { background: #EF4444; } .ds-btn-danger:focus-visible { outline: none; box-shadow: 0 0 0 2px #FFFCFC, 0 0 0 4px #EF4444; } .ds-btn-danger:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Form Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Tinted form input field used across modals with Ledger Blue focus ring.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-service-name\">Nome do Serviço</label><input id=\"ds-service-name\" type=\"text\" class=\"ds-input\" placeholder=\"ex. Implantação de Landing Page\" value=\"Gestão Mensal BBEX\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 320px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; } .ds-field-label { font-size: 12px; font-weight: 500; color: #353A63; } .ds-input { width: 100%; box-sizing: border-box; background: #E6E3EC; color: #0C1236; border: 1px solid #9A99B3; border-radius: 8px; padding: 8px 12px; font-size: 14px; font-weight: 400; line-height: 1.45; transition: box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-input::placeholder { color: #6A6B8C; } .ds-input:hover { border-color: #6A6B8C; } .ds-input:focus-visible { outline: none; border-color: #4F69BB; box-shadow: 0 0 0 2px #4F69BB; } .ds-input:active { border-color: #3C57A9; }"
+    },
+    {
+      "name": "Sidebar Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Persistent left-rail navigation buttons showing active and resting states.",
+      "html": "<nav class=\"ds-nav\"><button type=\"button\" class=\"ds-nav-item ds-nav-item--active\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/></svg><span>Painel</span></button><button type=\"button\" class=\"ds-nav-item\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"/><path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"/><path d=\"M12 17.5v-11\"/></svg><span>Despesas CNPJ</span></button></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 4px; width: 224px; padding: 12px; background: #FFFCFC; border: 1px solid #D2CFDD; border-radius: 12px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; } .ds-nav-item { display: flex; align-items: center; gap: 12px; width: 100%; border: none; border-radius: 8px; padding: 8px 12px; background: transparent; color: #353A63; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; transition: background 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-nav-item:hover { background: #E6E3EC; color: #0C1236; } .ds-nav-item:focus-visible { outline: none; box-shadow: 0 0 0 2px #4F69BB; } .ds-nav-item:active { background: #D2CFDD; } .ds-nav-item--active { background: rgba(79, 105, 187, 0.1); color: #3C57A9; font-weight: 600; } .ds-nav-item--active:hover { background: rgba(79, 105, 187, 0.16); color: #3C57A9; }"
+    },
+    {
+      "name": "Semantic Status Chips",
+      "kind": "chip",
+      "refersTo": "status-chip-profit",
+      "description": "High-contrast pill badges reserved for profit/paid, tax/pending, and overdue states.",
+      "html": "<div class=\"ds-chip-row\"><span class=\"ds-chip ds-chip--emerald\">Coberta</span><span class=\"ds-chip ds-chip--amber\">Provisionado</span><span class=\"ds-chip ds-chip--crimson\">Em atraso</span></div>",
+      "css": ".ds-chip-row { display: inline-flex; flex-wrap: wrap; gap: 8px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; } .ds-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: 600; line-height: 1.4; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid transparent; transition: filter 150ms ease; } .ds-chip:hover { filter: brightness(0.96); } .ds-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px #4F69BB; } .ds-chip:active { filter: brightness(0.92); } .ds-chip--emerald { background: rgba(16, 185, 129, 0.1); color: #047857; border-color: rgba(16, 185, 129, 0.2); } .ds-chip--amber { background: rgba(245, 158, 11, 0.1); color: #B45309; border-color: rgba(245, 158, 11, 0.25); } .ds-chip--crimson { background: rgba(225, 29, 72, 0.1); color: #BE123C; border-color: rgba(225, 29, 72, 0.2); }"
+    },
+    {
+      "name": "KPI Metric Card",
+      "kind": "card",
+      "refersTo": "kpi-card",
+      "description": "Overview ledger card pairing a 12px-rounded icon well with a bold tabular BRL metric.",
+      "html": "<article class=\"ds-kpi\" tabindex=\"0\"><div class=\"ds-kpi-head\"><div class=\"ds-kpi-icon\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/></svg></div><span class=\"ds-kpi-label\">Receita Mensal</span></div><p class=\"ds-kpi-value\">R$ 24.800,00</p></article>",
+      "css": ".ds-kpi { display: flex; flex-direction: column; width: 240px; padding: 24px; background: #FFFFFF; color: #0C1236; border: 1px solid #E6E3EC; border-radius: 16px; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); font-family: Inter, ui-sans-serif, system-ui, sans-serif; transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), transform 150ms ease; } .ds-kpi:hover { border-color: #D2CFDD; } .ds-kpi:focus-visible { outline: none; box-shadow: 0 0 0 2px #4F69BB; } .ds-kpi:active { transform: translateY(1px); } .ds-kpi-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; } .ds-kpi-icon { display: flex; align-items: center; justify-content: center; padding: 10px; background: #EEF4FF; color: #3C57A9; border-radius: 12px; box-shadow: inset 0 2px 4px 0 rgba(10, 22, 83, 0.06); } .ds-kpi-label { font-size: 15px; font-weight: 600; color: #353A63; } .ds-kpi-value { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; color: #0C1236; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "A4 Invoice Header Band",
+      "kind": "custom",
+      "refersTo": "modal-panel",
+      "description": "Signature always-light Sovereign Navy header band inside the A4 Pix invoice document.",
+      "html": "<header class=\"ds-doc-head\" tabindex=\"0\"><div class=\"ds-doc-head-top\"><span class=\"ds-doc-wordmark\">BBEX</span><div class=\"ds-doc-head-id\"><span class=\"ds-doc-kicker\">Fatura de Serviços</span><strong class=\"ds-doc-number\">BBX-202612-0042</strong></div></div><div class=\"ds-doc-tiles\"><div class=\"ds-doc-tile\"><span>Referência</span><strong>Dezembro 2026</strong></div><div class=\"ds-doc-tile\"><span>Vencimento</span><strong>10/01/2027</strong></div><div class=\"ds-doc-tile ds-doc-tile--total\"><span>Total</span><strong>R$ 6.450,00</strong></div></div></header>",
+      "css": ".ds-doc-head { width: 100%; max-width: 520px; box-sizing: border-box; background: #0A1653; color: #FFFCFC; border-radius: 12px; padding: 16px 14px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; box-shadow: 0 18px 40px -20px rgba(10, 22, 83, 0.45); transition: transform 150ms ease; } .ds-doc-head:hover { transform: translateY(-1px); } .ds-doc-head:focus-visible { outline: none; box-shadow: 0 0 0 2px #4F69BB, 0 18px 40px -20px rgba(10, 22, 83, 0.45); } .ds-doc-head:active { transform: translateY(0); } .ds-doc-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; } .ds-doc-wordmark { font-size: 20px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.2; color: #FFFCFC; } .ds-doc-head-id { text-align: right; line-height: 1.25; } .ds-doc-kicker { display: block; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.72; } .ds-doc-number { display: block; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; margin-top: 3px; font-variant-numeric: tabular-nums; } .ds-doc-tiles { display: flex; gap: 10px; margin-top: 16px; } .ds-doc-tile { flex: 1; background: rgba(255, 252, 252, 0.1); border: 1px solid rgba(255, 252, 252, 0.22); border-radius: 10px; padding: 9px 12px; } .ds-doc-tile--total { flex: 1.15; background: #FFFCFC; border-color: #FFFCFC; color: #0A1653; } .ds-doc-tile span { display: block; font-size: 9px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.75; } .ds-doc-tile strong { display: block; font-size: 15px; font-weight: 700; margin-top: 2px; line-height: 1.2; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Private Ledger",
+    "overview": "BBEX — Módulo Financeiro is designed like a private executive ledger: quiet, disciplined, and composed for financial scrutiny. Every surface derives from a single navy-on-warm-paper lineage, allowing figures, margins, tax reserves, and client invoices to command full attention without visual noise. Whether reviewed at a desk in daylight, checked late at night in dark mode, or exported as an A4 Pix invoice for a client, the system speaks with the same calm authority.\n\nIt deliberately rejects loud fintech gradients, gamified dashboard widgets, and crowded ERP spreadsheets. Surfaces stay flat and orderly, separated by crisp hairline borders and subtle brand-tinted tonal steps rather than heavy chrome or decorative color. Color enters only when it carries financial meaning—profit, tax provision, or overdue risk—so an unusual figure stands out immediately on a quiet field.",
+    "keyCharacteristics": [
+      "Brand-tinted neutral surfaces anchored on Warm Paper (#FFFCFC) in light mode and Midnight Ink (#0C1236) / Abyss Canvas (#050A26) in dark mode.",
+      "Sovereign Navy (#0A1653) brand anchor paired with Ledger Blue (#3C57A9) interactive actions and Cobalt Mist (#7D96D7) dark-mode accents.",
+      "Flat tonal layering with crisp 1px borders; shadows reserved strictly for floating overlays, service cards, and the A4 invoice preview.",
+      "Dual-context continuity: an adaptive light/dark internal workspace with privacy masking alongside an always-light, print-exact A4 client invoice sheet."
+    ],
+    "rules": [
+      {
+        "name": "The Navy-on-Paper Rule",
+        "body": "Every chrome surface and neutral border must come from the brand-tinted neutral ramp (`js/tailwind.config.js`), never untinted generic grays; light mode reads as Midnight Ink on Warm Paper, and dark mode inverts into the same navy family (`#0C1236` on `#050A26`). Audit test: inspect any container or divider in both themes and confirm no raw hex or default cool-gray neutral breaks the navy-tinted warmth.",
+        "section": "colors"
+      },
+      {
+        "name": "The Earned Color Rule",
+        "body": "Semantic emerald, amber, and rose/red are earned only by financial state (profit/paid, tax/pending/buffer, expense/overdue/destructive) and never used decoratively. Primary buttons always pair white text with Ledger Blue fills (`#3C57A9` / `#4F69BB`) to maintain the 4.5:1 text contrast floor in both themes. Audit test: every colored badge, text figure, or chart line must map directly to one of those three financial meanings.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Integrity Rule",
+        "body": "Every monetary amount in UI templates must render through the `money()` helper (never raw `formatCurrency()`) so privacy masking stays consistent, while A4 invoice tables and document codes enforce tabular numeral alignment (`tabular-nums`) and remain permanently unmasked for client delivery.",
+        "section": "typography"
+      },
+      {
+        "name": "The Earned Shadow Rule",
+        "body": "Flat tonal contrast and 1px hairline borders define resting hierarchy; deep drop shadows (`shadow-xl` / `shadow-2xl`) belong strictly to floating overlays, modals, menus, and the A4 preview frame—never stacked inside nested sub-cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do source all UI colors from the brand-tinted `brand` and `slate` scales in `js/tailwind.config.js` so light surfaces stay anchored on Warm Paper (`#FFFCFC`) and dark surfaces stay anchored on Midnight Ink (`#0C1236`) and Abyss Canvas (`#050A26`).",
+      "Do reserve emerald (`#047857` / `#34D399`), amber (`#B45309` / `#FBBF24`), and rose/red (`#BE123C` / `#DC2626` / `#FB7185`) strictly for profit/paid, taxes/pending/buffers, and expenses/overdue/destructive actions.",
+      "Do render every UI primary button with Pure White (`#FFFFFF`) text on Ledger Blue (`#3C57A9`) / Ledger Blue Hover (`#4F69BB`) and maintain at least 4.5:1 text contrast across both themes.",
+      "Do keep the `56px` height alignment between the sidebar brand header and global topbar, and enforce zero horizontal page overflow at `360px` and `390px` mobile widths.",
+      "Do follow the standardized modal anatomy (`40×40px` icon badge + title + one-line subtitle + top-right close button, right-aligned footer actions) and route service-level actions through the card kebab menu.",
+      "Do keep the A4 invoice document always light-themed using plain hex/rgb colors, horizontal hairline dividers only, and unmasked values regardless of app theme or privacy mode."
+    ],
+    "donts": [
+      "Don't introduce decorative gradients, gamified badges, neon accents, or untinted cool-gray surfaces that break the Private Ledger aesthetic.",
+      "Don't hardcode arbitrary hex colors in `index.html` or pair dark text (`#0C1236`) on Ledger Blue (`#3C57A9`) primary buttons.",
+      "Don't add a redundant \"Fechar\" button to modal footers or rely on native browser `title` attributes instead of the custom keyboard-accessible tooltip chip (`bg-slate-800`, `4px` radius).",
+      "Don't stack heavy shadows (`shadow-xl` / `shadow-2xl`) onto nested inner cards or expose unmasked `formatCurrency()` calls in reactive UI templates instead of `money()`.",
+      "Don't put vertical borders, header background fills, or dark-mode overrides inside `.invoice-doc`, and never leave non-transparent zero-width borders that `html2canvas` could trace into exported PDFs."
+    ]
+  }
+}
