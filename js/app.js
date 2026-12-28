@@ -15,6 +15,7 @@ import {
 
 import { validatePixPayload, buildQrCodeDataUrl } from "./pix.js";
 import {
+  MONTHS,
   formatDocument,
   formatZip,
   formatDateBR,
@@ -24,6 +25,9 @@ import {
   emissionTotals,
   currentMonthLabel,
   previousMonthLabel,
+  isAnticipatedPeriod,
+  suggestNextInvoicePeriod,
+  validateManualInvoice,
   defaultEmission,
   validateEmission,
   invoiceFileName,
@@ -305,6 +309,16 @@ const app = createApp({
         proportionalDays: null,
         proportionalTotal: null,
       },
+      showCreateInvoiceModal: false,
+      createInvoiceForm: {
+        periodMode: "month",
+        periodMonth: "01",
+        periodYear: new Date().getFullYear(),
+        issueDate: "",
+        dueDate: "",
+        dueDateTouched: false,
+        baseAmount: "",
+      },
       showEditInvoiceModal: false,
       editInvoiceId: null,
       editInvoiceServiceId: null,
@@ -374,8 +388,8 @@ const app = createApp({
         const matchesActivity = isInactive ? f.inactive : f.active;
         const matchesType = isRecurring ? f.recurring : f.oneTime;
         const isOverdue = !!(
-          service.billing &&
-          service.billing.enabled &&
+          ((service.billing && service.billing.enabled) ||
+            (service.invoices && service.invoices.length > 0)) &&
           this.getServiceInvoiceSummary(service).overdue > 0
         );
         const matchesBilling = isOverdue ? f.overdue : f.onTime;
@@ -627,6 +641,42 @@ const app = createApp({
       const client = this.clients.find(c => c.id === this.selectedClientId);
       if (!client) return null;
       return client.services.find(s => s.id === this.selectedInvoiceServiceId) || null;
+    },
+    selectedServiceHasInvoicesOrBilling() {
+      const service = this.selectedInvoiceService;
+      if (!service) return false;
+      return Boolean(
+        (service.billing && service.billing.enabled) ||
+        (service.invoices && service.invoices.length > 0)
+      );
+    },
+    invoiceMonthOptions() {
+      return MONTHS.map((label, idx) => ({
+        value: String(idx + 1).padStart(2, "0"),
+        label,
+      }));
+    },
+    createInvoicePeriod() {
+      if (this.createInvoiceForm.periodMode === "one-time") return "one-time";
+      const year = String(this.createInvoiceForm.periodYear || "").trim().padStart(4, "0");
+      const month = String(this.createInvoiceForm.periodMonth || "").trim().padStart(2, "0");
+      return `${year}-${month}`;
+    },
+    createInvoiceValidation() {
+      if (!this.showCreateInvoiceModal || !this.selectedInvoiceService) {
+        return { ok: false, errors: {}, warning: "" };
+      }
+      return validateManualInvoice({
+        service: this.selectedInvoiceService,
+        period: this.createInvoicePeriod,
+        issueDate: this.createInvoiceForm.issueDate,
+        dueDate: this.createInvoiceForm.dueDate,
+        baseAmount: this.parseBrCurrency(this.createInvoiceForm.baseAmount),
+      });
+    },
+    isCreateInvoiceAnticipated() {
+      if (this.createInvoiceForm.periodMode !== "month") return false;
+      return isAnticipatedPeriod(this.createInvoicePeriod);
     },
     unlinkedPaidInvoices() {
       let count = 0;
@@ -2484,9 +2534,9 @@ const app = createApp({
       return `${months[parseInt(m, 10) - 1]} ${y}`;
     },
     addDays(dateStr, days) {
-      const d = new Date(dateStr + 'T00:00:00');
-      d.setDate(d.getDate() + Number(days));
-      return d.toISOString().substring(0, 10);
+      const [y, m, d] = String(dateStr || '').split('-').map(Number);
+      if (!y || !m || !d) return '';
+      return todayLocalISO(new Date(y, m - 1, d + Number(days || 0)));
     },
     daysInMonth(year, month) {
       return new Date(year, month, 0).getDate();
@@ -2518,59 +2568,73 @@ const app = createApp({
     computeAllInvoices() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const todayStr = today.toISOString().substring(0, 10);
+      const todayStr = todayLocalISO(today);
       this.clients.forEach(client => {
         client.services.forEach(service => {
-          if (!service.billing || !service.billing.enabled || !service.billing.startDate) return;
           if (!service.invoices) service.invoices = [];
           const billing = service.billing;
+          const billingEnabled = Boolean(billing && billing.enabled && billing.startDate);
 
-          if (service.type === 'one-time') {
-            const existing = service.invoices.find(inv => inv.period === 'one-time');
-            if (!existing) {
-              const dueDate = this.addDays(billing.startDate, billing.dueDays || 7);
-              service.invoices.push({
-                id: this.generateId(),
-                period: 'one-time',
-                issueDate: billing.startDate,
-                dueDate: dueDate,
-                baseAmount: this.calculateFinalPrice(service),
-                status: 'pending',
-                ignoredInClosing: false,
-              });
-            }
-          } else if (service.type === 'recurring') {
-            const startDate = new Date(billing.startDate + 'T00:00:00');
-            let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-            while (true) {
-              const year = cursor.getFullYear();
-              const monthNum = cursor.getMonth() + 1;
-              const month = monthNum.toString().padStart(2, '0');
-              const day = Math.min(billing.dayOfMonth || 1, this.daysInMonth(year, monthNum));
-              const issueDate = `${year}-${month}-${day.toString().padStart(2, '0')}`;
-              // Only create invoices whose issue date has already been reached
-              if (issueDate > todayStr) break;
-              const period = `${year}-${month}`;
-              const existing = service.invoices.find(inv => inv.period === period);
+          if (billingEnabled) {
+            const dueDays = billing.dueDays !== undefined && billing.dueDays !== null
+              ? Number(billing.dueDays)
+              : 7;
+
+            if (service.type === 'one-time') {
+              const existing = service.invoices.find(inv => inv.period === 'one-time');
               if (!existing) {
-                const dueDate = this.addDays(issueDate, billing.dueDays || 7);
+                const dueDate = this.addDays(billing.startDate, dueDays);
                 service.invoices.push({
                   id: this.generateId(),
-                  period: period,
-                  issueDate: issueDate,
+                  period: 'one-time',
+                  issueDate: billing.startDate,
                   dueDate: dueDate,
                   baseAmount: this.calculateFinalPrice(service),
                   status: 'pending',
                   ignoredInClosing: false,
                 });
               }
-              cursor = new Date(year, cursor.getMonth() + 1, 1);
+            } else if (service.type === 'recurring') {
+              const startDate = new Date(billing.startDate + 'T00:00:00');
+              let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+              while (true) {
+                const year = cursor.getFullYear();
+                const monthNum = cursor.getMonth() + 1;
+                const month = monthNum.toString().padStart(2, '0');
+                const day = Math.min(billing.dayOfMonth || 1, this.daysInMonth(year, monthNum));
+                const issueDate = `${year}-${month}-${day.toString().padStart(2, '0')}`;
+                // Only create invoices whose issue date has already been reached
+                if (issueDate > todayStr) break;
+                const period = `${year}-${month}`;
+                const existing = service.invoices.find(inv => inv.period === period);
+                if (!existing) {
+                  const dueDate = this.addDays(issueDate, dueDays);
+                  service.invoices.push({
+                    id: this.generateId(),
+                    period: period,
+                    issueDate: issueDate,
+                    dueDate: dueDate,
+                    baseAmount: this.calculateFinalPrice(service),
+                    status: 'pending',
+                    ignoredInClosing: false,
+                  });
+                }
+                cursor = new Date(year, cursor.getMonth() + 1, 1);
+              }
             }
           }
 
-          // Sort ascending by period
+          if (service.invoices.length === 0) return;
+
+          // Sort ascending by period, then issueDate, then id
           const periodKey = inv => inv.period === 'one-time' ? '0000-00' : inv.period;
-          service.invoices.sort((a, b) => periodKey(a).localeCompare(periodKey(b)));
+          service.invoices.sort((a, b) => {
+            const byPeriod = periodKey(a).localeCompare(periodKey(b));
+            if (byPeriod !== 0) return byPeriod;
+            const byIssue = String(a.issueDate || '').localeCompare(String(b.issueDate || ''));
+            if (byIssue !== 0) return byIssue;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+          });
 
           // Recompute status and carry-over
           service.invoices.forEach((inv, idx) => {
@@ -2581,10 +2645,10 @@ const app = createApp({
             } else {
               inv.status = 'pending';
             }
-            // Inject carry-over into next invoice when this one is overdue
-            if (inv.status === 'overdue' && idx < service.invoices.length - 1) {
+            // Inject carry-over into next unpaid invoice when billing is enabled and this one is overdue
+            if (billingEnabled && inv.status === 'overdue' && idx < service.invoices.length - 1) {
               const nextInv = service.invoices[idx + 1];
-              if (!nextInv.carryOver) {
+              if (!nextInv.carryOver && !nextInv.payment) {
                 const dueDateObj = new Date(inv.dueDate + 'T00:00:00');
                 const daysLate = Math.max(0, Math.floor((today - dueDateObj) / (1000 * 60 * 60 * 24)));
                 let lateFeeAmt = 0;
@@ -2743,7 +2807,7 @@ const app = createApp({
       const inv = service.invoices.find(i => i.id === invoiceId);
       if (!inv) return;
       this.markPaidInvoiceId = invoiceId;
-      const today = new Date().toISOString().substring(0, 10);
+      const today = todayLocalISO();
       const defaultAmount = this.getInvoiceTotal(inv);
       this.markPaidForm = {
         date: today,
@@ -2856,6 +2920,72 @@ const app = createApp({
         this.receiptDownloading = false;
       }
     },
+    openCreateInvoiceModal() {
+      const service = this.selectedInvoiceService;
+      if (!service) return;
+      const now = new Date();
+      const suggested = suggestNextInvoicePeriod(service, now);
+      let periodMode = "month";
+      let periodMonth = String(now.getMonth() + 1).padStart(2, "0");
+      let periodYear = now.getFullYear();
+      if (suggested === "one-time") {
+        periodMode = "one-time";
+      } else {
+        const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(suggested);
+        if (match) {
+          periodYear = parseInt(match[1], 10);
+          periodMonth = match[2];
+        }
+      }
+      const issueDate = todayLocalISO(now);
+      const dueDays = service.billing && service.billing.dueDays !== undefined && service.billing.dueDays !== null
+        ? Number(service.billing.dueDays)
+        : 7;
+      const dueDate = this.addDays(issueDate, dueDays);
+      const baseAmount = this.calculateFinalPrice(service).toFixed(2).replace(".", ",");
+      this.createInvoiceForm = {
+        periodMode,
+        periodMonth,
+        periodYear,
+        issueDate,
+        dueDate,
+        dueDateTouched: false,
+        baseAmount,
+      };
+      this.showCreateInvoiceModal = true;
+      this.refreshIcons();
+    },
+    onCreateInvoiceIssueDateChange() {
+      const service = this.selectedInvoiceService;
+      if (!service || this.createInvoiceForm.dueDateTouched || !this.createInvoiceForm.issueDate) return;
+      const dueDays = service.billing && service.billing.dueDays !== undefined && service.billing.dueDays !== null
+        ? Number(service.billing.dueDays)
+        : 7;
+      this.createInvoiceForm.dueDate = this.addDays(this.createInvoiceForm.issueDate, dueDays);
+    },
+    closeCreateInvoiceModal() {
+      this.showCreateInvoiceModal = false;
+    },
+    saveCreateInvoice() {
+      const service = this.selectedInvoiceService;
+      if (!service || !this.createInvoiceValidation.ok) return;
+      if (!service.invoices) service.invoices = [];
+      const dueDate = this.createInvoiceForm.dueDate;
+      service.invoices.push({
+        id: this.generateId(),
+        period: this.createInvoicePeriod,
+        issueDate: this.createInvoiceForm.issueDate,
+        dueDate,
+        baseAmount: roundMoney(this.parseBrCurrency(this.createInvoiceForm.baseAmount)),
+        status: dueDate < todayLocalISO() ? "overdue" : "pending",
+        ignoredInClosing: false,
+        manual: true,
+      });
+      this.computeAllInvoices();
+      this.showCreateInvoiceModal = false;
+      this.saveData();
+      nextTick(() => { this.refreshIcons(); });
+    },
     openEditInvoiceModal(invoice) {
       this.editInvoiceId = invoice.id;
       this.editInvoiceServiceId = this.selectedInvoiceServiceId;
@@ -2894,7 +3024,7 @@ const app = createApp({
         delete inv.carryOver;
       }
       // Recompute status for this invoice only
-      const todayStr = new Date().toISOString().substring(0, 10);
+      const todayStr = todayLocalISO();
       if (!inv.payment) {
         inv.status = inv.dueDate < todayStr ? 'overdue' : 'pending';
       }
@@ -3593,7 +3723,7 @@ const app = createApp({
                   }
                   // MIGRATION: paid field → invoice
                   if (s.paid === true && s.invoices.length === 0 && !s.billing.enabled) {
-                    const today = new Date().toISOString().substring(0, 10);
+                    const today = todayLocalISO();
                     const fp = this.calculateFinalPrice(s);
                     s.billing.enabled = true;
                     s.billing.startDate = today;
@@ -3896,6 +4026,9 @@ const app = createApp({
     },
     showEmissionModal(val) {
       if (val) this.refreshIcons();
+    },
+    createInvoicePeriod() {
+      if (this.showCreateInvoiceModal) this.refreshIcons();
     },
     emissionToast(val) {
       if (val) nextTick(() => { this.refreshIcons(); });

@@ -179,6 +179,7 @@ interface Invoice {
   dueDate: string;             // 'YYYY-MM-DD'
   baseAmount: number;
   status: 'pending' | 'overdue' | 'paid';
+  manual?: boolean;            // True when created manually before/outside auto-generation
   ignoredInClosing?: boolean;  // Exclude from CNPJ closing calculations
   fechamentoId?: string;       // Linked CNPJ closing ID
   carryOver?: {
@@ -497,8 +498,8 @@ The flow lives in the **invoices view** of a service: the `receipt-text` action 
 `openEmissionModal(invoice)`.
 
 1. **Defaults** come from `js/invoice.js → defaultEmission()`: payer from the client, receiver from
-   `issuer`, due date from the invoice, **reference month = the month before the current one**
-   (`previousMonthLabel()` — the Dados tab offers previous/current/custom in a select), lines from
+   `issuer`, due date from the invoice, **reference month = the month before `invoice.period`**
+   (`defaultPeriodLabelForInvoice(invoice)`, falling back to `previousMonthLabel()` for `one-time` — so an anticipated `2027-01` invoice defaults to `Dezembro 2026`; the Dados tab offers previous/current/custom in a select), lines from
    `buildRateioLines()` (the service items are
    proportionally distributed over `invoice.baseAmount` with the largest-remainder method, plus a line
    for `carryOver` when it exists), instructions from the billing rules, and `number` from

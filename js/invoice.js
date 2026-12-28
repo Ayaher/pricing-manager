@@ -1,6 +1,6 @@
 // Pure helpers for invoice emission (no Vue/Firebase dependency).
 
-const MONTHS = [
+export const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
@@ -58,6 +58,113 @@ export function currentMonthLabel(from = new Date()) {
 
 export function previousMonthLabel(from = new Date()) {
   return monthLabel(new Date(from.getFullYear(), from.getMonth() - 1, 1));
+}
+
+export function formatPeriodKey(year, month) {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+}
+
+export function addMonthsToPeriod(period, delta = 1) {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(period || '').trim());
+  if (!match) return '';
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const shifted = new Date(year, month - 1 + Number(delta || 0), 1);
+  return formatPeriodKey(shifted.getFullYear(), shifted.getMonth() + 1);
+}
+
+export function defaultPeriodLabelForInvoice(invoice, from = new Date()) {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String((invoice && invoice.period) || '').trim());
+  if (match) {
+    const year = parseInt(match[1], 10);
+    const month = parseInt(match[2], 10);
+    return monthLabel(new Date(year, month - 2, 1));
+  }
+  return previousMonthLabel(from);
+}
+
+export function isAnticipatedPeriod(period, from = new Date()) {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(period || '').trim());
+  if (!match) return false;
+  const currentKey = formatPeriodKey(from.getFullYear(), from.getMonth() + 1);
+  return String(period).trim() > currentKey;
+}
+
+export function suggestNextInvoicePeriod(service, from = new Date()) {
+  const currentKey = formatPeriodKey(from.getFullYear(), from.getMonth() + 1);
+  if (!service) return currentKey;
+  if (service.type === 'one-time') return 'one-time';
+
+  const existing = (service.invoices || [])
+    .map((inv) => String(inv.period || '').trim())
+    .filter((p) => /^\d{4}-(0[1-9]|1[0-2])$/.test(p));
+  const existingSet = new Set(existing);
+
+  let candidate = currentKey;
+  if (existing.length > 0) {
+    const maxExisting = existing.reduce((max, p) => (p > max ? p : max), existing[0]);
+    const afterMax = addMonthsToPeriod(maxExisting, 1);
+    if (afterMax > candidate) candidate = afterMax;
+  } else if (service.billing && service.billing.startDate) {
+    const startMatch = /^(\d{4})-(0[1-9]|1[0-2])/.exec(String(service.billing.startDate).trim());
+    if (startMatch) {
+      const startKey = `${startMatch[1]}-${startMatch[2]}`;
+      if (startKey > candidate) candidate = startKey;
+    }
+  }
+
+  while (existingSet.has(candidate)) {
+    candidate = addMonthsToPeriod(candidate, 1);
+  }
+  return candidate;
+}
+
+export function validateManualInvoice({ service, period, issueDate, dueDate, baseAmount }) {
+  const errors = {};
+  let warning = '';
+  const periodStr = String(period || '').trim();
+  const isMonthPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(periodStr);
+  const invoices = (service && Array.isArray(service.invoices)) ? service.invoices : [];
+
+  if (service && service.type === 'recurring') {
+    if (!isMonthPeriod) {
+      errors.period = 'Selecione um mês e ano válidos (ex.: Janeiro de 2027).';
+    } else if (invoices.some((inv) => inv.period === periodStr)) {
+      errors.period = `Já existe uma fatura para ${periodLabel(periodStr)} neste serviço.`;
+    }
+  } else {
+    if (periodStr !== 'one-time' && !isMonthPeriod) {
+      errors.period = 'Selecione um período válido.';
+    } else if (periodStr !== 'one-time' && invoices.some((inv) => inv.period === periodStr)) {
+      errors.period = `Já existe uma fatura para ${periodLabel(periodStr)} neste serviço.`;
+    } else if (periodStr === 'one-time' && invoices.some((inv) => inv.period === 'one-time')) {
+      warning = 'Este serviço já possui uma fatura de pagamento único. Uma nova fatura avulsa será adicionada.';
+    }
+  }
+
+  const issueStr = String(issueDate || '').trim();
+  const dueStr = String(dueDate || '').trim();
+  const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!isoDateRe.test(issueStr)) {
+    errors.issueDate = 'Informe uma data de emissão válida.';
+  }
+  if (!isoDateRe.test(dueStr)) {
+    errors.dueDate = 'Informe uma data de vencimento válida.';
+  } else if (isoDateRe.test(issueStr) && dueStr < issueStr) {
+    errors.dueDate = 'O vencimento não pode ser anterior à data de emissão.';
+  }
+
+  const amount = Number(baseAmount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    errors.baseAmount = 'Informe um valor base maior que zero.';
+  }
+
+  return {
+    ok: Object.keys(errors).length === 0,
+    errors,
+    warning,
+  };
 }
 
 export function cityLine(entity) {
@@ -202,7 +309,7 @@ export function defaultEmission({ invoice, service, client, issuer, items, numbe
     number: number || buildInvoiceNumber({ invoice, service, client }),
     issuedAt: invoice.issueDate || new Date().toISOString().substring(0, 10),
     dueDate: invoice.dueDate || '',
-    periodLabel: previousMonthLabel(),
+    periodLabel: defaultPeriodLabelForInvoice(invoice),
     serviceName: service ? service.name : '',
     payer: {
       name: client ? client.name : '',
